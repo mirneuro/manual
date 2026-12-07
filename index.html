@@ -18104,6 +18104,7 @@ document.addEventListener('DOMContentLoaded',function(){
         </div>
       </div>
       <div style="display:flex;gap:8px">
+        <button onclick="resultsRefresh()" style="background:var(--primary);color:#fff;border:none;border-radius:7px;padding:9px 18px;font-size:13px;cursor:pointer;font-weight:600">↻ Refresh</button>
         <button onclick="resultsExport()" style="background:#16a34a;color:#fff;border:none;border-radius:7px;padding:9px 18px;font-size:13px;cursor:pointer;font-weight:600">⬇ Export CSV</button>
         <button onclick="resultsClear()" style="background:#dc2626;color:#fff;border:none;border-radius:7px;padding:9px 18px;font-size:13px;cursor:pointer;font-weight:600">🗑 Clear All</button>
         <button onclick="resultsLock()" style="background:#64748b;color:#fff;border:none;border-radius:7px;padding:9px 18px;font-size:13px;cursor:pointer;font-weight:600">🔒 Lock</button>
@@ -19717,49 +19718,86 @@ function _sbarRenderCert(name,logoImg){
   a.href=cv.toDataURL('image/png');a.click();
 }
 
-// ── QUIZ RESULTS STORE ──────────────────────────────────────────────────────
-const RESULTS_KEY='mirNeurologyQuizResults';
-const RESULTS_PW='123456';
+// ── QUIZ RESULTS STORE (shared database via /api/quiz-results) ──────────────
+const RESULTS_API='/api/quiz-results';
+const RESULTS_PENDING_KEY='mirNeurologyQuizResultsPending';
+let resultsAdminPw='';
+let resultsCache=[];
+
+function resultsFmtDate(d){
+  try{return new Date(d).toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',hour12:true});}
+  catch(e){return String(d||'');}
+}
+
+function resultsPendingLoad(){try{return JSON.parse(localStorage.getItem(RESULTS_PENDING_KEY)||'[]');}catch(e){return[];}}
+function resultsPendingStore(list){try{list.length?localStorage.setItem(RESULTS_PENDING_KEY,JSON.stringify(list)):localStorage.removeItem(RESULTS_PENDING_KEY);}catch(e){}}
+
+function resultsPost(entry){
+  return fetch(RESULTS_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(entry),keepalive:true})
+    .then(function(r){if(!r.ok&&r.status!==400)throw new Error('HTTP '+r.status);return r;});
+}
+
+// Sends results that could not be saved earlier (offline, server down).
+function resultsFlushPending(){
+  const pending=resultsPendingLoad();
+  if(!pending.length)return Promise.resolve();
+  return pending.reduce(function(p,entry){
+    return p.then(function(failed){
+      return resultsPost(entry).then(function(){return failed;},function(){failed.push(entry);return failed;});
+    });
+  },Promise.resolve([])).then(resultsPendingStore);
+}
 
 function saveQuizResult(name,quizTitle,correct,total,passed){
-  try{
-    const results=JSON.parse(localStorage.getItem(RESULTS_KEY)||'[]');
-    results.push({
-      name:name||'Unknown',
-      quiz:quizTitle,
-      correct:correct,
-      total:total,
-      score:Math.round((correct/total)*100),
-      passed:passed,
-      date:new Date().toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',hour12:true})
+  const entry={name:name||'Unknown',quiz:quizTitle,correct:correct,total:total,passed:!!passed};
+  resultsPost(entry).catch(function(){
+    const pending=resultsPendingLoad();pending.push(entry);resultsPendingStore(pending);
+  });
+}
+
+function resultsFetch(pw){
+  return fetch(RESULTS_API,{headers:{'x-admin-password':pw}}).then(function(r){
+    return r.json().catch(function(){return{};}).then(function(data){
+      if(r.status===401)throw new Error('Incorrect password. Please try again.');
+      if(!r.ok)throw new Error(data.error||'Could not load results (server error).');
+      return (data.results||[]).map(function(x){
+        return {name:x.name,quiz:x.quiz,correct:x.correct,total:x.total,score:x.score,passed:x.passed,date:resultsFmtDate(x.created_at)};
+      });
     });
-    localStorage.setItem(RESULTS_KEY,JSON.stringify(results));
-  }catch(e){}
+  },function(){throw new Error('Could not reach the results server. Check your connection.');});
 }
 
 function resultsUnlock(){
-  const pw=document.getElementById('results-pw').value;
-  if(pw===RESULTS_PW){
+  const input=document.getElementById('results-pw');
+  const err=document.getElementById('results-pw-err');
+  const pw=input.value;
+  if(!pw){err.textContent='Please enter the password.';input.focus();return;}
+  err.textContent='Checking…';
+  resultsFetch(pw).then(function(rows){
+    resultsAdminPw=pw;resultsCache=rows;
     document.getElementById('results-lock').style.display='none';
     document.getElementById('results-dash').style.display='block';
-    document.getElementById('results-pw').value='';
-    document.getElementById('results-pw-err').textContent='';
+    input.value='';err.textContent='';
     resultsRender();
-  } else {
-    document.getElementById('results-pw-err').textContent='Incorrect password. Please try again.';
-    document.getElementById('results-pw').value='';
-    document.getElementById('results-pw').focus();
-  }
+  },function(e){
+    err.textContent=e.message;input.value='';input.focus();
+  });
+}
+
+function resultsRefresh(){
+  if(!resultsAdminPw)return;
+  resultsFetch(resultsAdminPw).then(function(rows){resultsCache=rows;resultsRender();},function(e){alert(e.message);});
 }
 
 function resultsLock(){
+  resultsAdminPw='';resultsCache=[];
   document.getElementById('results-lock').style.display='block';
   document.getElementById('results-dash').style.display='none';
 }
 
 function resultsRender(){
   try{
-    let all=JSON.parse(localStorage.getItem(RESULTS_KEY)||'[]');
+    let all=resultsCache;
     const nameF=(document.getElementById('res-filter-name').value||'').toLowerCase();
     const quizF=document.getElementById('res-filter-quiz').value||'';
     const statF=document.getElementById('res-filter-status').value||'';
@@ -19802,7 +19840,7 @@ function escH(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').rep
 
 function resultsExport(){
   try{
-    const all=JSON.parse(localStorage.getItem(RESULTS_KEY)||'[]');
+    const all=resultsCache;
     if(!all.length){alert('No results to export.');return;}
     let csv='#,Name,Quiz,Score,Correct,Total,Status,Date\n';
     all.slice().reverse().forEach((r,i)=>{
@@ -19816,9 +19854,11 @@ function resultsExport(){
 }
 
 function resultsClear(){
-  if(confirm('Delete ALL quiz results? This cannot be undone.')){
-    localStorage.removeItem(RESULTS_KEY);
-    resultsRender();
+  if(!resultsAdminPw)return;
+  if(confirm('Delete ALL quiz results for ALL staff from the database? This cannot be undone.')){
+    fetch(RESULTS_API,{method:'DELETE',headers:{'x-admin-password':resultsAdminPw}})
+      .then(function(r){if(!r.ok)throw new Error();resultsCache=[];resultsRender();})
+      .catch(function(){alert('Could not delete results. Please try again.');});
   }
 }
 
@@ -19830,8 +19870,7 @@ window.sw=function(id,btn){
     const dash=document.getElementById('results-dash');
     const lock=document.getElementById('results-lock');
     if(dash&&dash.style.display!=='none'){
-      dash.style.display='none';
-      if(lock)lock.style.display='block';
+      resultsLock();
     }
   }
 };
@@ -19840,6 +19879,7 @@ document.addEventListener('DOMContentLoaded',function(){
   fmlRenderDrugs();
   setTimeout(buildIndex,600);
   setTimeout(sbarInit,800);
+  setTimeout(resultsFlushPending,1500);
 });
 
 // ── Workers' Comp Form Print ─────────────────────────────────────────────────
