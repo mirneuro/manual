@@ -164,89 +164,12 @@ table.fml-plans tr:hover td{background:#f7fafc;}
 .fml-ptb-managed{background:#fed7d7;color:#c53030;}
 .fml-no-results{text-align:center;padding:40px;color:#718096;font-size:14px;}
 </style>
-<!-- ── Password Gate ── -->
-<script>document.documentElement.classList.add('mnl-locked');</script>
-<style>
-html.mnl-locked body > *:not(#mnl-gate){display:none !important;}
-html.mnl-locked body{overflow:hidden;}
-html:not(.mnl-locked) #mnl-gate{display:none;}
-#mnl-gate{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:24px;
-  background:radial-gradient(circle at 20% 15%,rgba(14,165,200,.35),transparent 45%),radial-gradient(circle at 85% 90%,rgba(37,99,168,.45),transparent 50%),linear-gradient(135deg,#1a4a7a,#0b2545);
-  font-family:'Segoe UI',system-ui,-apple-system,sans-serif;}
-#mnl-gate .mnl-card{width:100%;max-width:400px;background:#fff;border-radius:18px;padding:38px 32px 28px;text-align:center;
-  box-shadow:0 24px 60px rgba(0,0,0,.35);animation:mnlIn .45s ease-out;}
-#mnl-gate .mnl-icon{width:64px;height:64px;margin:0 auto 16px;border-radius:16px;display:flex;align-items:center;justify-content:center;
-  background:linear-gradient(135deg,#1a4a7a,#0ea5c8);box-shadow:0 8px 20px rgba(14,165,200,.35);}
-#mnl-gate h1{font-size:1.3rem;font-weight:700;color:#1a4a7a;margin:0;line-height:1.3;}
-#mnl-gate .mnl-sub{font-size:.88rem;color:#64748b;margin:6px 0 26px;}
-#mnl-gate label{display:block;text-align:left;font-size:12px;font-weight:600;letter-spacing:.5px;text-transform:uppercase;color:#64748b;margin-bottom:7px;}
-#mnl-gate .mnl-field{position:relative;}
-#mnl-gate input{width:100%;padding:13px 46px 13px 15px;font-size:15px;border:1.5px solid #cbd5e1;border-radius:10px;outline:none;
-  color:#1e293b;background:#f8fafc;transition:border-color .2s,box-shadow .2s,background .2s;box-sizing:border-box;}
-#mnl-gate input:focus{border-color:#0ea5c8;background:#fff;box-shadow:0 0 0 4px rgba(14,165,200,.15);}
-#mnl-gate input.mnl-bad{border-color:#dc2626;box-shadow:0 0 0 4px rgba(220,38,38,.12);}
-#mnl-gate .mnl-eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;
-  padding:8px;color:#64748b;border-radius:6px;display:flex;}
-#mnl-gate .mnl-eye:hover{color:#1a4a7a;background:#eef2f7;}
-#mnl-gate .mnl-btn{width:100%;margin-top:16px;padding:13px;font-size:15px;font-weight:600;color:#fff;border:none;border-radius:10px;cursor:pointer;
-  background:linear-gradient(135deg,#1a4a7a,#2563a8);box-shadow:0 6px 16px rgba(26,74,122,.3);transition:transform .15s,box-shadow .15s;}
-#mnl-gate .mnl-btn:hover{transform:translateY(-1px);box-shadow:0 10px 22px rgba(26,74,122,.35);}
-#mnl-gate .mnl-btn:active{transform:translateY(0);}
-#mnl-gate .mnl-err{min-height:20px;margin-top:12px;font-size:13px;color:#dc2626;font-weight:500;}
-#mnl-gate .mnl-foot{margin-top:14px;padding-top:16px;border-top:1px solid #f1f5f9;font-size:12px;color:#94a3b8;}
-#mnl-gate .mnl-shake{animation:mnlShake .4s;}
-@keyframes mnlIn{from{opacity:0;transform:translateY(14px) scale(.98);}to{opacity:1;transform:none;}}
-@keyframes mnlShake{0%,100%{transform:translateX(0);}20%,60%{transform:translateX(-8px);}40%,80%{transform:translateX(8px);}}
-</style>
-<!-- ── End Password Gate styles ── -->
 </head>
 <body>
-<div id="mnl-gate">
-  <form class="mnl-card" id="mnl-card" onsubmit="return mnlCheck(event)" autocomplete="off">
-    <div class="mnl-icon">
-      <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/><circle cx="12" cy="16" r="1.2" fill="#fff"/></svg>
-    </div>
-    <h1>Mir Neurology &amp; Spine Center</h1>
-    <p class="mnl-sub">Staff Training Manual — authorized staff only</p>
-    <label for="mnl-pw">Password</label>
-    <div class="mnl-field">
-      <input type="password" id="mnl-pw" placeholder="Enter password" autofocus>
-      <button type="button" class="mnl-eye" id="mnl-eye" aria-label="Show password" onclick="mnlToggle()">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-      </button>
-    </div>
-    <button type="submit" class="mnl-btn">Unlock Manual</button>
-    <div class="mnl-err" id="mnl-err"></div>
-    <div class="mnl-foot">Contact your manager if you need access.</div>
-  </form>
+<div style="background:#92400e;color:#fef3c7;text-align:center;padding:9px 16px;font-size:13px;font-weight:600;letter-spacing:.2px;position:sticky;top:0;z-index:9999;display:flex;align-items:center;justify-content:center;gap:10px">
+  <span style="background:#fef3c7;color:#92400e;border-radius:4px;padding:2px 8px;font-size:11px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;flex-shrink:0">β BETA</span>
+  <span>This manual is a <strong>Beta Version</strong> — content is actively being developed and may contain errors, omissions, or outdated information. Do not use as a substitute for official policy or clinical judgment. Report any issues to your supervisor.</span>
 </div>
-<script>
-function mnlToggle(){
-  var i=document.getElementById('mnl-pw');
-  i.type = i.type==='password' ? 'text' : 'password';
-  document.getElementById('mnl-eye').setAttribute('aria-label', i.type==='password' ? 'Show password' : 'Hide password');
-  i.focus();
-}
-function mnlCheck(e){
-  if(e) e.preventDefault();
-  var correctPassword = "mirneuro";
-  var i=document.getElementById('mnl-pw'), err=document.getElementById('mnl-err'), card=document.getElementById('mnl-card');
-  if(i.value === correctPassword){
-    document.documentElement.classList.remove('mnl-locked');
-    window.scrollTo(0,0);
-  } else {
-    err.textContent = i.value ? 'Incorrect password. Please try again.' : 'Please enter the password.';
-    i.classList.add('mnl-bad');
-    card.classList.remove('mnl-shake'); void card.offsetWidth; card.classList.add('mnl-shake');
-    i.select();
-  }
-  return false;
-}
-document.getElementById('mnl-pw').addEventListener('input',function(){
-  this.classList.remove('mnl-bad'); document.getElementById('mnl-err').textContent='';
-});
-</script>
-<!-- ── End Password Gate ── -->
 <header>
   <div><h1>🧠 Mir Neurology & Spine Center</h1><p>Comprehensive Segment-Wise Staff Training & Operations Manual</p></div>
   <div class="search-wrap">
@@ -19432,18 +19355,18 @@ function gqDownload(pfx){
 const FML_PLANS=[
   {id:"medicare",name:"Medicare Part D",type:"Medicare",badge:"fml-ptb-medicare",phone:"1-800-633-4227",paFax:"Varies by Part D sponsor",formularyUrl:"https://www.medicare.gov/plan-compare/"},
   {id:"rr_medicare",name:"Railroad Medicare",type:"Medicare",badge:"fml-ptb-medicare",phone:"1-888-355-9165",paFax:"1-888-355-9165",formularyUrl:"https://www.palmettogba.com/railroad"},
-  {id:"md_medicaid",name:"Maryland Medicaid (Fee-for-Service)",type:"Medicaid",badge:"fml-ptb-medicaid",phone:"1-800-492-5231",paFax:"(800) 531-7787",formularyUrl:"https://mmppi.com/"},
+  {id:"md_medicaid",name:"Maryland Medicaid (Fee-for-Service)",type:"Medicaid",badge:"fml-ptb-medicaid",phone:"1-800-492-5231",paFax:"(800) 531-7787",formularyUrl:"https://health.maryland.gov/mmcp/pap/pages/Preferred-Drug-List.aspx"},
   {id:"wv_medicaid",name:"West Virginia Medicaid",type:"Medicaid",badge:"fml-ptb-medicaid",phone:"1-888-483-0797",paFax:"(800) 531-7787",formularyUrl:"https://bms.wv.gov/preferred-drug-list-and-coverage-details"},
   {id:"aetna",name:"Aetna (Commercial)",type:"Commercial",badge:"fml-ptb-commercial",phone:"1-800-872-3862",paFax:"1-855-330-1716",formularyUrl:"https://www.aetna.com/individuals-families/find-a-medication/"},
   {id:"carefirst",name:"BCBS MD – CareFirst (All Commercial)",type:"Commercial",badge:"fml-ptb-commercial",phone:"1-800-544-8703",paFax:"1-800-990-9058",formularyUrl:"https://www.carefirst.com/drugsearch/"},
-  {id:"cigna",name:"Cigna",type:"Commercial",badge:"fml-ptb-commercial",phone:"1-800-244-6224",paFax:"CoverMyMeds / ePA",formularyUrl:"https://www.cigna.com/individuals-families/member-guide/prescription-drug-lists/"},
+  {id:"cigna",name:"Cigna",type:"Commercial",badge:"fml-ptb-commercial",phone:"1-800-244-6224",paFax:"CoverMyMeds / ePA",formularyUrl:"https://www.cigna.com/drug-list"},
   {id:"firsthealth",name:"First Health Network",type:"Commercial",badge:"fml-ptb-commercial",phone:"1-800-226-5116",paFax:"Cigna ePA",formularyUrl:"https://www.firsthealth.com/"},
   {id:"humana",name:"Humana (Commercial/MA)",type:"Commercial",badge:"fml-ptb-commercial",phone:"1-800-444-9204",paFax:"1-877-486-2621",formularyUrl:"https://www.humana.com/pharmacy/medicare-drug-list"},
   {id:"uhc",name:"UHC – United Health Care (Commercial)",type:"Commercial",badge:"fml-ptb-commercial",phone:"1-877-842-3210",paFax:"OptumRx: 1-866-826-9718",formularyUrl:"https://www.uhcprovider.com/en/resource-library/drug-lists-pharmacy.html"},
   {id:"upmc",name:"UPMC Health Plan",type:"Commercial",badge:"fml-ptb-commercial",phone:"1-888-499-6885",paFax:"1-412-454-7236",formularyUrl:"https://www.upmchealthplan.com/en/formulary"},
   {id:"multiplan",name:"Multiplan (PHCS)",type:"Commercial",badge:"fml-ptb-commercial",phone:"1-800-922-4362",paFax:"Per underlying plan",formularyUrl:"https://www.multiplan.us/"},
   {id:"umr",name:"UMR – United Health Care (Self-funded)",type:"Commercial",badge:"fml-ptb-commercial",phone:"1-800-826-9781",paFax:"OptumRx: 1-866-826-9718",formularyUrl:"https://www.uhcprovider.com/en/resource-library/drug-lists-pharmacy.html"},
-  {id:"tricare",name:"Tricare East – Humana Military",type:"Military",badge:"fml-ptb-military",phone:"1-800-444-5445",paFax:"Express Scripts: 1-877-363-1303",formularyUrl:"https://www.express-scripts.com/TRICARE/"},
+  {id:"tricare",name:"Tricare East – Humana Military",type:"Military",badge:"fml-ptb-military",phone:"1-800-444-5445",paFax:"Express Scripts: 1-877-363-1303",formularyUrl:"https://tricare.mil/formulary"},
   {id:"wv_peak",name:"WV Peak Health (HPN)",type:"Managed Care",badge:"fml-ptb-managed",phone:"1-844-325-5188",paFax:"Per plan",formularyUrl:"https://medicare.peakhealth.org/wp-content/uploads/2026/04/2026_Peak_5-Tier_CompForm_ENG_FORMULARY-04.2026.pdf"},
   {id:"uhc_dual",name:"UHC Dual Plan (CHC)",type:"Managed Care",badge:"fml-ptb-managed",phone:"1-844-368-5888",paFax:"OptumRx: 1-866-826-9718",formularyUrl:"https://www.uhc.com/communityplan"},
   {id:"carefirst_chp",name:"CareFirst Community Health Plan (Medicaid)",type:"Medicaid",badge:"fml-ptb-medicaid",phone:"1-877-418-4133",paFax:"1-877-418-4133",formularyUrl:"https://www.carefirst.com/medicaid/members/drug-listformulary-updates.html"},
@@ -19456,7 +19379,7 @@ const FML_PLANS=[
   {id:"md_physician_care",name:"MD Physician Care",type:"Medicaid",badge:"fml-ptb-medicaid",phone:"1-800-953-8854",paFax:"1-800-953-8854",formularyUrl:"https://www.marylandphysicianscare.com/members/benefits/approved-medications/"},
   {id:"thp_wv",name:"The Health Plan WV",type:"Commercial",badge:"fml-ptb-commercial",phone:"1-800-624-6961",paFax:"pharmacyservices@healthplan.org",formularyUrl:"https://www.healthplan.org/for-you-and-family/pharmacy/formularies"},
   {id:"unicare_wv",name:"Unicare / Wellpoint WV (Amerigroup)",type:"Medicaid",badge:"fml-ptb-medicaid",phone:"1-800-964-3343",paFax:"Per plan",formularyUrl:"https://www.wellpoint.com/wv/provider/state-federal/eligibility-pharmacy/pharmacy"},
-  {id:"wellpoint_md",name:"Wellpoint Maryland (Amerigroup)",type:"Medicaid",badge:"fml-ptb-medicaid",phone:"1-800-454-3730",paFax:"Per plan",formularyUrl:"https://www.wellpoint.com/md/pharmacy/drug-list-formulary"},
+  {id:"wellpoint_md",name:"Wellpoint Maryland (Amerigroup)",type:"Medicaid",badge:"fml-ptb-medicaid",phone:"1-800-454-3730",paFax:"Per plan",formularyUrl:"https://www.wellpoint.com/pharmacy/drug-list-formulary"},
   {id:"alterwood",name:"Alterwood Health Care",type:"Managed Care",badge:"fml-ptb-managed",phone:"Contact plan directly",paFax:"Contact plan directly",formularyUrl:"https://www.alterwoodadvantage.com/"},
   {id:"highmark_wv",name:"Highmark (MCO) West Virginia",type:"Commercial",badge:"fml-ptb-commercial",phone:"1-800-876-7639",paFax:"Per plan",formularyUrl:"https://www.highmark.com/member/bcbswv/medical-drug-formulary"}
 ];
