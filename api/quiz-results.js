@@ -2,7 +2,8 @@
 //
 //   POST   /api/quiz-results   save one attempt (public: called when a quiz is finished)
 //   GET    /api/quiz-results   list all attempts       (requires x-admin-password header)
-//   DELETE /api/quiz-results   delete all attempts     (requires x-admin-password header)
+//   DELETE /api/quiz-results?id=5     delete one attempt   (requires x-admin-password header)
+//   DELETE /api/quiz-results?all=true delete all attempts  (requires x-admin-password header)
 //
 // Environment variables (set in Vercel → Project → Settings → Environment Variables):
 //   DATABASE_URL    added automatically when the Neon database is connected to the project
@@ -90,6 +91,16 @@ export default async function handler(req, res) {
       if (!isAdmin(req)) return res.status(401).json({ error: 'Incorrect password.' });
 
       if (req.method === 'DELETE') {
+        const q = req.query || {};
+        if (q.id !== undefined) {
+          const id = Number(q.id);
+          if (!Number.isSafeInteger(id) || id < 1) return res.status(400).json({ error: 'Invalid id.' });
+          const { rowCount } = await pool.query('DELETE FROM quiz_results WHERE id = $1', [id]);
+          if (!rowCount) return res.status(404).json({ error: 'Result not found (it may already be deleted).' });
+          return res.status(200).json({ ok: true, deleted: rowCount });
+        }
+        // Deleting everything must be asked for explicitly, so a request with a missing id can't wipe the table.
+        if (q.all !== 'true') return res.status(400).json({ error: 'Pass ?id=<result id> to delete one result, or ?all=true to delete all.' });
         const { rowCount } = await pool.query('DELETE FROM quiz_results');
         return res.status(200).json({ ok: true, deleted: rowCount });
       }

@@ -18184,6 +18184,7 @@ document.addEventListener('DOMContentLoaded',function(){
             <th style="padding:12px 14px;text-align:center;font-weight:600">Score</th>
             <th style="padding:12px 14px;text-align:center;font-weight:600">Status</th>
             <th style="padding:12px 14px;text-align:left;font-weight:600">Date &amp; Time</th>
+            <th style="padding:12px 14px;text-align:center;font-weight:600"></th>
           </tr>
         </thead>
         <tbody id="results-tbody"></tbody>
@@ -19940,7 +19941,7 @@ function resultsFetch(pw){
       if(r.status===401)throw new Error('Incorrect password. Please try again.');
       if(!r.ok)throw new Error(data.error||'Could not load results (server error).');
       return (data.results||[]).map(function(x){
-        return {name:x.name,quiz:x.quiz,correct:x.correct,total:x.total,score:x.score,passed:x.passed,date:resultsFmtDate(x.created_at)};
+        return {id:x.id,name:x.name,quiz:x.quiz,correct:x.correct,total:x.total,score:x.score,passed:x.passed,date:resultsFmtDate(x.created_at)};
       });
     });
   },function(){throw new Error('Could not reach the results server. Check your connection.');});
@@ -20018,7 +20019,9 @@ function resultsRender(){
           '<td style="padding:11px 14px;color:var(--text)">'+escH(r.quiz)+'</td>'+
           '<td style="padding:11px 14px;text-align:center;font-weight:700;color:'+(r.passed?'#16a34a':'#dc2626')+'">'+r.score+'%<span style="font-weight:400;font-size:12px;color:var(--muted)"> ('+r.correct+'/'+r.total+')</span></td>'+
           '<td style="padding:11px 14px;text-align:center"><span style="background:'+(r.passed?'#dcfce7':'#fee2e2')+';color:'+(r.passed?'#15803d':'#991b1b')+';border-radius:99px;padding:3px 10px;font-size:12px;font-weight:700">'+(r.passed?'PASSED':'NOT PASSED')+'</span></td>'+
-          '<td style="padding:11px 14px;color:var(--muted);font-size:12.5px">'+escH(r.date)+'</td>';
+          '<td style="padding:11px 14px;color:var(--muted);font-size:12.5px">'+escH(r.date)+'</td>'+
+          '<td style="padding:6px 10px;text-align:center"><button type="button" class="res-del" title="Delete this result" style="background:none;border:1px solid #fecaca;color:#dc2626;border-radius:6px;padding:4px 10px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap">🗑 Delete</button></td>';
+        tr.querySelector('.res-del').onclick=function(){resultsDeleteOne(r,this);};
         tbody.appendChild(tr);
       });
     }
@@ -20042,13 +20045,30 @@ function resultsExport(){
   }catch(e){alert('Export failed.');}
 }
 
+function resultsDeleteOne(r,btn){
+  if(!resultsAdminPw||!r.id)return;
+  if(!confirm('Delete this result?\n\n'+r.name+' — '+r.quiz+'\n'+r.score+'% ('+r.correct+'/'+r.total+'), '+r.date+'\n\nThis cannot be undone.'))return;
+  if(btn){btn.disabled=true;btn.textContent='Deleting…';}
+  fetch(RESULTS_API+'?id='+encodeURIComponent(r.id),{method:'DELETE',headers:{'x-admin-password':resultsAdminPw}})
+    .then(function(res){
+      if(res.status===401){resultsLock();throw new Error('Your session expired. Please unlock again.');}
+      if(!res.ok&&res.status!==404)throw new Error('Could not delete the result. Please try again.');
+      resultsCache=resultsCache.filter(function(x){return x.id!==r.id;});
+      resultsSyncQuizFilter();resultsRender();
+    })
+    .catch(function(e){alert(e.message);if(btn){btn.disabled=false;btn.textContent='🗑 Delete';}});
+}
+
 function resultsClear(){
   if(!resultsAdminPw)return;
-  if(confirm('Delete ALL quiz results for ALL staff from the database? This cannot be undone.')){
-    fetch(RESULTS_API,{method:'DELETE',headers:{'x-admin-password':resultsAdminPw}})
-      .then(function(r){if(!r.ok)throw new Error();resultsCache=[];resultsRender();})
-      .catch(function(){alert('Could not delete results. Please try again.');});
-  }
+  const n=resultsCache.length;
+  if(!n){alert('There are no results to delete.');return;}
+  const typed=prompt('This deletes ALL '+n+' quiz results for ALL staff and cannot be undone.\nTo delete a single result, use the 🗑 Delete button on its row instead.\n\nType DELETE to confirm:');
+  if(typed===null)return;
+  if(typed.trim()!=='DELETE'){alert('Nothing was deleted.');return;}
+  fetch(RESULTS_API+'?all=true',{method:'DELETE',headers:{'x-admin-password':resultsAdminPw}})
+    .then(function(r){if(!r.ok)throw new Error();resultsCache=[];resultsSyncQuizFilter();resultsRender();})
+    .catch(function(){alert('Could not delete results. Please try again.');});
 }
 
 // ── QUIZ BUILDER (admin) + DATABASE QUIZZES IN QUIZ CENTER ───────────────────
