@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>Sign in — Mir Neurology &amp; Spine Center Staff Manual</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;
+  background:radial-gradient(circle at 20% 15%,rgba(14,165,200,.35),transparent 45%),radial-gradient(circle at 85% 90%,rgba(37,99,168,.45),transparent 50%),linear-gradient(135deg,#1a4a7a,#0b2545);
+  font-family:'Segoe UI',system-ui,-apple-system,sans-serif;color:#1e293b;}
+.card{width:100%;max-width:410px;background:#fff;border-radius:18px;padding:36px 32px 26px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.35);animation:in .45s ease-out;}
+.icon{width:64px;height:64px;margin:0 auto 16px;border-radius:16px;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#1a4a7a,#0ea5c8);box-shadow:0 8px 20px rgba(14,165,200,.35);}
+h1{font-size:1.3rem;font-weight:700;color:#1a4a7a;line-height:1.3;}
+.sub{font-size:.88rem;color:#64748b;margin:6px 0 22px;}
+form{text-align:left;}
+label{display:block;font-size:12px;font-weight:600;letter-spacing:.5px;text-transform:uppercase;color:#64748b;margin:12px 0 6px;}
+input{width:100%;padding:12px 14px;font-size:15px;border:1.5px solid #cbd5e1;border-radius:10px;outline:none;color:#1e293b;background:#f8fafc;transition:border-color .2s,box-shadow .2s,background .2s;}
+input:focus{border-color:#0ea5c8;background:#fff;box-shadow:0 0 0 4px rgba(14,165,200,.15);}
+.btn{width:100%;margin-top:18px;padding:13px;font-size:15px;font-weight:600;color:#fff;border:none;border-radius:10px;cursor:pointer;background:linear-gradient(135deg,#1a4a7a,#2563a8);box-shadow:0 6px 16px rgba(26,74,122,.3);}
+.btn:disabled{opacity:.6;cursor:default;}
+.link{background:none;border:none;color:#2563a8;font-size:13px;cursor:pointer;margin-top:12px;font-weight:600;}
+.msg{min-height:20px;margin-top:12px;font-size:13px;font-weight:500;text-align:center;color:#dc2626;}
+.msg.ok{color:#16a34a;}
+.note{font-size:12.5px;color:#475569;background:#f1f5f9;border-radius:8px;padding:10px 12px;margin-bottom:4px;text-align:left;line-height:1.5;}
+.foot{margin-top:16px;padding-top:14px;border-top:1px solid #f1f5f9;font-size:12px;color:#94a3b8;}
+.hidden{display:none;}
+@keyframes in{from{opacity:0;transform:translateY(14px) scale(.98);}to{opacity:1;transform:none;}}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="icon"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/><circle cx="12" cy="16" r="1.2" fill="#fff"/></svg></div>
+  <h1>Mir Neurology &amp; Spine Center</h1>
+  <p class="sub" id="subtitle">Staff Training Manual — sign in to continue</p>
+
+  <!-- Sign in -->
+  <form id="f-login" class="hidden" autocomplete="on">
+    <label for="l-user">Username</label>
+    <input id="l-user" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+    <label for="l-pw">Password</label>
+    <input id="l-pw" name="password" type="password" autocomplete="current-password" required>
+    <button class="btn" type="submit">Sign in</button>
+  </form>
+
+  <!-- Change password -->
+  <form id="f-change" class="hidden">
+    <div class="note" id="change-note">Choose a new password: at least 8 characters, with a letter and a number.</div>
+    <div id="c-current-wrap">
+      <label for="c-current">Current password</label>
+      <input id="c-current" type="password" autocomplete="current-password">
+    </div>
+    <label for="c-new">New password</label>
+    <input id="c-new" type="password" autocomplete="new-password" required>
+    <label for="c-new2">Confirm new password</label>
+    <input id="c-new2" type="password" autocomplete="new-password" required>
+    <button class="btn" type="submit">Save new password</button>
+    <div style="text-align:center"><button class="link" type="button" id="c-cancel">Cancel</button></div>
+  </form>
+
+  <!-- First admin -->
+  <form id="f-setup" class="hidden">
+    <div class="note">First-time setup: create the first admin account. You need the master admin password (<code>ADMIN_PASSWORD</code> in Vercel).</div>
+    <label for="s-master">Master admin password</label>
+    <input id="s-master" type="password" autocomplete="off" required>
+    <label for="s-name">Your full name</label>
+    <input id="s-name" autocomplete="name" required>
+    <label for="s-user">Choose a username</label>
+    <input id="s-user" autocomplete="username" autocapitalize="none" spellcheck="false" required placeholder="e.g. jsmith">
+    <label for="s-pw">Choose a password</label>
+    <input id="s-pw" type="password" autocomplete="new-password" required>
+    <label for="s-pw2">Confirm password</label>
+    <input id="s-pw2" type="password" autocomplete="new-password" required>
+    <button class="btn" type="submit">Create admin account</button>
+  </form>
+
+  <div class="msg" id="msg"></div>
+  <div class="foot">Authorized staff only · Contact your manager if you need an account or forgot your password.</div>
+</div>
+
+<script>
+(function(){
+  var params=new URLSearchParams(location.search);
+  var next=params.get('next')||'/';
+  if(!/^\/(?!\/)/.test(next)||next.indexOf('/login.html')===0)next='/';
+  var forms={login:document.getElementById('f-login'),change:document.getElementById('f-change'),setup:document.getElementById('f-setup')};
+  var msg=document.getElementById('msg'),sub=document.getElementById('subtitle');
+  var tempPassword='';   // remembered from the sign-in form for the forced password change
+
+  function show(name,subtitle){
+    Object.keys(forms).forEach(function(k){forms[k].classList.toggle('hidden',k!==name);});
+    if(subtitle)sub.textContent=subtitle;
+    setMsg('');
+    var first=forms[name].querySelector('input:not([type=hidden])');
+    if(name==='change'&&tempPassword)first=document.getElementById('c-new');
+    if(first)setTimeout(function(){first.focus();},50);
+  }
+  function setMsg(t,ok){msg.textContent=t||'';msg.className='msg'+(ok?' ok':'');}
+  function api(action,body){
+    return fetch('/api/auth?action='+action,{method:body?'POST':'GET',credentials:'same-origin',
+      headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined})
+      .then(function(r){return r.json().catch(function(){return{};}).then(function(d){d._status=r.status;return d;});},
+            function(){return {_status:0,error:'Could not reach the server. Check your connection.'};});
+  }
+  function go(){location.replace(next);}
+  function busy(form,on){var b=form.querySelector('.btn');if(b){b.disabled=on;}}
+  function showChange(forced){
+    document.getElementById('c-current-wrap').classList.toggle('hidden',forced&&!!tempPassword);
+    document.getElementById('change-note').textContent=forced
+      ?'Welcome! Before you continue, replace your temporary password with your own: at least 8 characters, with a letter and a number.'
+      :'Choose a new password: at least 8 characters, with a letter and a number.';
+    document.getElementById('c-cancel').classList.toggle('hidden',forced);
+    show('change',forced?'Set your own password':'Change your password');
+  }
+
+  forms.login.addEventListener('submit',function(e){
+    e.preventDefault();
+    var pw=document.getElementById('l-pw').value;
+    busy(forms.login,true);setMsg('Signing in…',true);
+    api('login',{username:document.getElementById('l-user').value,password:pw}).then(function(d){
+      busy(forms.login,false);
+      if(!d.user){setMsg(d.error||'Sign-in failed.');document.getElementById('l-pw').value='';document.getElementById('l-pw').focus();return;}
+      if(d.user.must_change_pw){tempPassword=pw;showChange(true);return;}
+      go();
+    });
+  });
+
+  forms.change.addEventListener('submit',function(e){
+    e.preventDefault();
+    var cur=tempPassword||document.getElementById('c-current').value;
+    var n1=document.getElementById('c-new').value,n2=document.getElementById('c-new2').value;
+    if(n1!==n2){setMsg('The new passwords do not match.');return;}
+    busy(forms.change,true);setMsg('Saving…',true);
+    api('change-password',{current_password:cur,new_password:n1}).then(function(d){
+      busy(forms.change,false);
+      if(!d.user){setMsg(d.error||'Could not change the password.');
+        if(d._status===401){tempPassword='';show('login','Staff Training Manual — sign in to continue');setMsg(d.error);}
+        return;}
+      tempPassword='';setMsg('✓ Password saved.',true);setTimeout(go,600);
+    });
+  });
+  document.getElementById('c-cancel').addEventListener('click',go);
+
+  forms.setup.addEventListener('submit',function(e){
+    e.preventDefault();
+    var p1=document.getElementById('s-pw').value,p2=document.getElementById('s-pw2').value;
+    if(p1!==p2){setMsg('The passwords do not match.');return;}
+    busy(forms.setup,true);setMsg('Creating account…',true);
+    api('setup',{master_password:document.getElementById('s-master').value,full_name:document.getElementById('s-name').value,
+                 username:document.getElementById('s-user').value,password:p1}).then(function(d){
+      busy(forms.setup,false);
+      if(!d.user){setMsg(d.error||'Setup failed.');return;}
+      setMsg('✓ Admin account created.',true);setTimeout(go,600);
+    });
+  });
+
+  // Decide which form to show.
+  api('me').then(function(d){
+    if(d.user){
+      if(d.user.must_change_pw)return showChange(true);
+      if(params.get('change')==='1')return showChange(false);
+      return go();
+    }
+    return api('status').then(function(s){
+      if(s.needsSetup)return show('setup','First-time setup');
+      show('login');
+      if(s._status===0||s._status>=500)setMsg(s.error||'The server is not available right now.');
+    });
+  });
+})();
+</script>
+</body>
+</html>

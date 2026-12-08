@@ -1,6 +1,6 @@
 // Quizzes built from training materials.
 //
-//   GET    /api/quizzes            published quizzes (public — used by the Quiz Center)
+//   GET    /api/quizzes            published quizzes (any signed-in user — used by the Quiz Center)
 //          with admin password / AI key: all quizzes, ?status=draft|published to filter
 //   GET    /api/quizzes?id=5       one quiz                       admin or AI key
 //   POST   /api/quizzes            create a quiz                  admin, or AI key (always saved as draft)
@@ -21,12 +21,13 @@ function fkError(err) { return err && err.code === '23503'; }
 
 export default function handler(req, res) {
   return withErrors(req, res, async () => {
-    const role = getRole(req);
+    const role = await getRole(req);
+    if (!role || role === 'pending') return res.status(401).json({ error: 'Please sign in.' });
     const id = req.query?.id !== undefined ? parseId(req.query.id) : undefined;
     if (id === null) return res.status(400).json({ error: 'Invalid id.' });
 
     if (req.method === 'GET') {
-      if (!role) {
+      if (role === 'staff' || req.query?.view === 'center') { // the Quiz Center: published quizzes only
         const { rows } = await pool.query(
           `SELECT id, title, department, description, questions FROM quizzes
             WHERE status = 'published' AND jsonb_array_length(questions) > 0
@@ -48,7 +49,7 @@ export default function handler(req, res) {
       return res.status(200).json({ quizzes: rows });
     }
 
-    if (!role) return res.status(401).json({ error: 'Incorrect password or API key.' });
+    if (role === 'staff') return res.status(403).json({ error: 'Admins only.' });
 
     if (req.method === 'POST') {
       const body = parseBody(req);
