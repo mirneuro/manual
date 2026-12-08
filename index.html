@@ -163,6 +163,7 @@ table.fml-plans tr:hover td{background:#f7fafc;}
 .fml-ptb-military{background:#e9d8fd;color:#6b21a8;}
 .fml-ptb-managed{background:#fed7d7;color:#c53030;}
 .fml-no-results{text-align:center;padding:40px;color:#718096;font-size:14px;}
+#my-results:empty{display:none;}
 /* ── Quiz Builder (admin) ── */
 .qb-card{background:#fff;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,.06);padding:20px;margin-bottom:16px;}
 .qb-card-title{font-size:16px;font-weight:700;color:var(--primary);margin-bottom:14px;}
@@ -240,6 +241,7 @@ table.fml-plans tr:hover td{background:#f7fafc;}
   <button class="tb" onclick="sw('quiz',this)">🎓 Quiz Center</button>
   <button class="tb" onclick="sw('results',this)">📊 Quiz Results</button>
   <button class="tb" onclick="sw('quizbuilder',this)">🛠️ Quiz Builder</button>
+  <button class="tb" onclick="sw('users',this)">👥 Users</button>
 </nav>
 <div class="content">
   <div id="sb"></div>
@@ -282,6 +284,7 @@ table.fml-plans tr:hover td{background:#f7fafc;}
     <div class="ovc" onclick="swId('quiz')"><div class="oi">🎓</div><div class="ot">Quiz Center</div><div class="os">Knowledge Assessments · All Departments</div></div>
     <div class="ovc" onclick="swId('results')" style="border:2px solid #7c3aed;"><div class="oi">📊</div><div class="ot" style="color:#0d1e3d">Quiz Results</div><div class="os">Admin · Password Protected · All Staff</div></div>
     <div class="ovc" onclick="swId('quizbuilder')" style="border:2px solid #0ea5c8;"><div class="oi">🛠️</div><div class="ot" style="color:#0d1e3d">Quiz Builder</div><div class="os">Admin · Add Training Material · Publish Quizzes</div></div>
+    <div class="ovc" onclick="swId('users')" style="border:2px solid #16a34a;"><div class="oi">👥</div><div class="ot" style="color:#0d1e3d">Users</div><div class="os">Admin · Staff Accounts · Password Resets</div></div>
   </div>
   <!-- SECTION 1 BANNER -->
   <div style="background:linear-gradient(135deg,#1a4a7a,#0f3460);color:#fff;border-radius:14px;padding:22px 26px;margin-bottom:20px;box-shadow:0 4px 16px rgba(0,0,0,.15)">
@@ -17776,6 +17779,8 @@ document.addEventListener('DOMContentLoaded',function(){
     <div class="tags"><span class="tag">Front Desk</span><span class="tag">Medical Assistants</span><span class="tag">Schedulers</span><span class="tag">Referrals</span><span class="tag">Labs &amp; Imaging</span><span class="tag">Quality Improvement</span><span class="tag">Infusions</span><span class="tag">Billing</span><span class="tag">Prior Authorization</span><span class="tag">Care Management</span><span class="tag">Cognitive Assessment</span></div>
   </div>
 
+  <div class="acc" id="my-results"></div>
+
   <!-- Front Desk QUIZ -->
   <div class="acc">
     <div class="ah" onclick="tog(this)"><div class="at"><div class="si ig">🎓</div>Front Desk Knowledge Quiz <span class="badge bc">Required — All Staff</span></div><span class="chev">▼</span></div>
@@ -18337,6 +18342,48 @@ document.addEventListener('DOMContentLoaded',function(){
         </table>
       </div>
     </div>
+  </div>
+</div>
+
+<!-- ===== USERS (ADMIN) ===== -->
+<div id="panel-users" class="tab-panel">
+  <div class="dept-hdr">
+    <h2>👥 Users — Admin</h2>
+    <p>Create staff and admin accounts. New users sign in with the temporary password you give them and must choose their own password right away.</p>
+    <div class="tags"><span class="tag">Admin Only</span><span class="tag">Accounts</span><span class="tag">Password Resets</span></div>
+  </div>
+
+  <div class="qb-card">
+    <div class="qb-card-title">Add a User</div>
+    <div class="qb-grid">
+      <label class="qb-field"><span>Full name *</span><input id="us-name" type="text" maxlength="120" placeholder="e.g. Jane Smith" oninput="usSuggestUsername()"></label>
+      <label class="qb-field"><span>Username *</span><input id="us-user" type="text" maxlength="40" placeholder="e.g. jsmith" oninput="this.dataset.touched=1" autocapitalize="none" spellcheck="false"></label>
+      <label class="qb-field"><span>Role</span>
+        <select id="us-role"><option value="staff">Staff — read manual, take quizzes</option><option value="admin">Admin — full access</option></select>
+      </label>
+      <label class="qb-field"><span>Temporary password *</span>
+        <div style="display:flex;gap:6px"><input id="us-pw" type="text" maxlength="200" autocomplete="off" spellcheck="false" style="flex:1"><button type="button" class="qb-btn qb-btn-sec" onclick="document.getElementById('us-pw').value=usTempPassword()">Generate</button></div>
+      </label>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;flex-wrap:wrap;gap:8px">
+      <span style="font-size:12.5px;color:var(--muted)">Give the username and temporary password to the person privately. They'll be asked to set their own password at first sign-in.</span>
+      <button class="qb-btn" id="us-add" onclick="usCreate()">＋ Create User</button>
+    </div>
+    <div id="us-msg" style="font-size:13px;min-height:18px;margin-top:8px"></div>
+  </div>
+
+  <div class="qb-card">
+    <div class="qb-card-title" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+      <span>All Users <span id="us-total" class="qb-pill"></span></span>
+      <button class="qb-btn qb-btn-sec" onclick="usLoad()">↻ Refresh</button>
+    </div>
+    <div style="overflow-x:auto">
+      <table class="qb-table">
+        <thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Status</th><th>Quiz results</th><th>Last sign-in</th><th></th></tr></thead>
+        <tbody id="us-tbody"></tbody>
+      </table>
+    </div>
+    <div id="us-empty" class="qb-empty" style="display:none">No users yet.</div>
   </div>
 </div>
 
@@ -19103,6 +19150,7 @@ function hqRetake(){
   ['hq-results','hq-question'].forEach(id=>document.getElementById(id).style.display='none');
   document.getElementById('hq-cert-area').style.display='none';
   document.getElementById('hq-name').value='';
+  if(typeof AUTH_USER!=='undefined'&&AUTH_USER)authLockName(document.getElementById('hq-name'));
   hqEnableName();
   document.getElementById('hq-start').style.display='block';
 }
@@ -19718,6 +19766,7 @@ function sbarInit(){
       <input id="sbar-name-inp" type="text" placeholder="Full name" oninput="sbarEnableName()" style="width:100%;max-width:360px;padding:9px 14px;border:2px solid #cbd5e1;border-radius:7px;font-size:14px;box-sizing:border-box">
       <button id="sbar-start-btn" onclick="sbarStart()" disabled style="margin-top:14px;display:block;background:var(--primary);color:#fff;border:none;border-radius:7px;padding:10px 28px;font-size:14px;cursor:not-allowed;opacity:.45;font-weight:600">Begin Quiz →</button>
     </div>`;
+  if(typeof AUTH_USER!=='undefined'&&AUTH_USER){authLockName(document.getElementById('sbar-name-inp'));sbarEnableName();}
 }
 
 function sbarEnableName(){
@@ -19930,13 +19979,13 @@ function resultsFlushPending(){
 
 function saveQuizResult(name,quizTitle,correct,total,passed){
   const entry={name:name||'Unknown',quiz:quizTitle,correct:correct,total:total,passed:!!passed};
-  resultsPost(entry).catch(function(){
+  resultsPost(entry).then(function(){setTimeout(myResultsLoad,300);},function(){
     const pending=resultsPendingLoad();pending.push(entry);resultsPendingStore(pending);
   });
 }
 
 function resultsFetch(pw){
-  return fetch(RESULTS_API,{headers:{'x-admin-password':pw}}).then(function(r){
+  return fetch(RESULTS_API,{headers:pw===RESULTS_SESSION?{}:{'x-admin-password':pw}}).then(function(r){
     return r.json().catch(function(){return{};}).then(function(data){
       if(r.status===401)throw new Error('Incorrect password. Please try again.');
       if(!r.ok)throw new Error(data.error||'Could not load results (server error).');
@@ -20049,7 +20098,7 @@ function resultsDeleteOne(r,btn){
   if(!resultsAdminPw||!r.id)return;
   if(!confirm('Delete this result?\n\n'+r.name+' — '+r.quiz+'\n'+r.score+'% ('+r.correct+'/'+r.total+'), '+r.date+'\n\nThis cannot be undone.'))return;
   if(btn){btn.disabled=true;btn.textContent='Deleting…';}
-  fetch(RESULTS_API+'?id='+encodeURIComponent(r.id),{method:'DELETE',headers:{'x-admin-password':resultsAdminPw}})
+  fetch(RESULTS_API+'?id='+encodeURIComponent(r.id),{method:'DELETE',headers:resultsHdr()})
     .then(function(res){
       if(res.status===401){resultsLock();throw new Error('Your session expired. Please unlock again.');}
       if(!res.ok&&res.status!==404)throw new Error('Could not delete the result. Please try again.');
@@ -20066,7 +20115,7 @@ function resultsClear(){
   const typed=prompt('This deletes ALL '+n+' quiz results for ALL staff and cannot be undone.\nTo delete a single result, use the 🗑 Delete button on its row instead.\n\nType DELETE to confirm:');
   if(typed===null)return;
   if(typed.trim()!=='DELETE'){alert('Nothing was deleted.');return;}
-  fetch(RESULTS_API+'?all=true',{method:'DELETE',headers:{'x-admin-password':resultsAdminPw}})
+  fetch(RESULTS_API+'?all=true',{method:'DELETE',headers:resultsHdr()})
     .then(function(r){if(!r.ok)throw new Error();resultsCache=[];resultsSyncQuizFilter();resultsRender();})
     .catch(function(){alert('Could not delete results. Please try again.');});
 }
@@ -20088,7 +20137,7 @@ function qbDate(d){try{return new Date(d).toLocaleDateString('en-US',{month:'sho
 function qbMsg(id,text,ok){const el=document.getElementById(id);if(!el)return;el.textContent=text||'';el.style.color=ok?'#16a34a':'#dc2626';}
 
 function qbApi(method,path,body){
-  const opts={method:method,headers:{'x-admin-password':qbPw}};
+  const opts={method:method,headers:qbHdr()};
   if(body!==undefined){opts.headers['Content-Type']='application/json';opts.body=JSON.stringify(body);}
   return fetch(path,opts).then(function(r){
     return r.json().catch(function(){return{};}).then(function(data){
@@ -20496,7 +20545,7 @@ function dbqBlock(pfx,quiz){
 function dbqLoad(){
   const box=document.getElementById('dbq-list');
   if(!box)return Promise.resolve();
-  return fetch('/api/quizzes').then(function(r){return r.ok?r.json():{quizzes:[]};}).then(function(d){
+  return fetch('/api/quizzes?view=center').then(function(r){return r.ok?r.json():{quizzes:[]};}).then(function(d){
     const list=(d.quizzes||[]).filter(function(q){return Array.isArray(q.questions)&&q.questions.length;});
     // keep any quiz a staff member is currently taking untouched
     const busy={};
@@ -20507,7 +20556,206 @@ function dbqLoad(){
     list.forEach(function(q){const p='dbq'+q.id;gqData[p]=q.questions;gqExtraTitles[p]=q.title;});
     box.innerHTML=list.length?
       '<div class="sub" style="margin-top:22px"><div class="sub-title">🆕 Additional Quizzes</div></div>'+list.map(function(q){return dbqBlock('dbq'+q.id,q);}).join(''):'';
+    box.querySelectorAll('input[id$="-name"]').forEach(authLockName);
   }).catch(function(){/* offline or no API — built-in quizzes still work */});
+}
+
+// ── SIGNED-IN USER, ROLES, USERS ADMIN, MY RESULTS ───────────────────────────
+const RESULTS_SESSION='(session)'; // marks the results dashboard as opened by a signed-in admin
+const QB_SESSION='(session)';
+let AUTH_USER=null;
+
+function resultsHdr(){return resultsAdminPw&&resultsAdminPw!==RESULTS_SESSION?{'x-admin-password':resultsAdminPw}:{};}
+function qbHdr(){return qbPw&&qbPw!==QB_SESSION?{'x-admin-password':qbPw}:{};}
+function authIsAdmin(){return !!(AUTH_USER&&AUTH_USER.role==='admin');}
+
+function authLoad(){
+  return fetch('/api/auth?action=me',{credentials:'same-origin'}).then(function(r){
+    if(r.status===401){location.replace('/login.html');throw new Error('signed out');}
+    if(!r.ok)throw new Error('auth check failed');
+    return r.json();
+  }).then(function(d){
+    AUTH_USER=d.user;
+    if(AUTH_USER.must_change_pw){location.replace('/login.html');return;}
+    authApply();
+  }).catch(function(e){if(e.message!=='signed out')console.warn('Sign-in check failed:',e);});
+}
+
+function authSignOut(){
+  fetch('/api/auth?action=logout',{method:'POST',credentials:'same-origin'}).finally(function(){location.replace('/login.html');});
+}
+
+function authApply(){
+  const u=AUTH_USER,admin=authIsAdmin();
+  // signed-in bar in the header
+  const hdr=document.querySelector('header');
+  if(hdr&&!document.getElementById('auth-bar')){
+    hdr.insertAdjacentHTML('beforeend',
+      '<div id="auth-bar" style="display:flex;align-items:center;gap:10px;font-size:13px;flex-wrap:wrap">'+
+        '<span>👤 <strong>'+qbEsc(u.full_name)+'</strong> <span style="opacity:.75">· '+(admin?'Admin':'Staff')+'</span></span>'+
+        '<a href="/login.html?change=1" style="color:#bae6fd;text-decoration:none;font-weight:600">Change password</a>'+
+        '<button onclick="authSignOut()" style="background:rgba(255,255,255,.15);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:7px;padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer">Sign out</button>'+
+      '</div>');
+  }
+  // admin-only tabs and overview cards
+  ['results','quizbuilder','users'].forEach(function(id){
+    document.querySelectorAll('.tb[onclick*="\''+id+'\'"],.ovc[onclick*="\''+id+'\'"]').forEach(function(el){el.style.display=admin?'':'none';});
+    if(!admin){const p=document.getElementById('panel-'+id);if(p)p.remove();}
+  });
+  if(admin){
+    // the shared-password lock screens are not needed for signed-in admins
+    document.querySelectorAll('button[onclick="resultsLock()"],button[onclick="qbLock()"]').forEach(function(b){b.style.display='none';});
+    ['results-lock','qb-lock'].forEach(function(id){const el=document.getElementById(id);if(el)el.innerHTML='<div style="padding:40px;text-align:center;color:var(--muted)">Loading…</div>';});
+  }
+  // quiz name fields: always the signed-in person
+  const nameInputs=Array.from(document.querySelectorAll('input[id^="gq-"][id$="-name"]'));
+  ['hq-name','sbar-name-inp'].forEach(function(id){const el=document.getElementById(id);if(el)nameInputs.push(el);});
+  nameInputs.forEach(authLockName);
+  if(typeof hqEnableName==='function'&&document.getElementById('hq-name'))hqEnableName();
+  if(typeof sbarEnableName==='function'&&document.getElementById('sbar-name-inp'))sbarEnableName();
+  myResultsLoad();
+}
+function authLockName(el){
+  if(!AUTH_USER||!el)return;
+  el.value=AUTH_USER.full_name;el.readOnly=true;el.title='Signed in as '+AUTH_USER.full_name;
+  el.style.background='#f1f5f9';el.style.color='#334155';
+}
+
+// Admin tabs open straight away for signed-in admins.
+function resultsOpenSession(){
+  if(!authIsAdmin())return;
+  resultsAdminPw=RESULTS_SESSION;
+  resultsFetch(RESULTS_SESSION).then(function(rows){
+    resultsCache=rows;resultsSyncQuizFilter();
+    document.getElementById('results-lock').style.display='none';
+    document.getElementById('results-dash').style.display='block';
+    resultsRender();
+  },function(e){document.getElementById('results-lock').innerHTML='<div style="padding:40px;text-align:center;color:#dc2626">'+qbEsc(e.message)+'</div>';});
+}
+function qbOpenSession(){
+  if(!authIsAdmin())return;
+  qbPw=QB_SESSION;
+  document.getElementById('qb-lock').style.display='none';
+  document.getElementById('qb-dash').style.display='block';
+  qbFillDeptSelects();qbLoad();
+}
+
+// ── Users admin ──
+let usUsers=[];
+function usApi(method,path,body){
+  const opts={method:method,credentials:'same-origin',headers:{}};
+  if(body!==undefined){opts.headers['Content-Type']='application/json';opts.body=JSON.stringify(body);}
+  return fetch(path,opts).then(function(r){
+    return r.json().catch(function(){return{};}).then(function(d){
+      if(r.status===401){location.replace('/login.html');throw new Error('Please sign in again.');}
+      if(!r.ok)throw new Error(d.error||('Request failed ('+r.status+').'));
+      return d;
+    });
+  },function(){throw new Error('Could not reach the server. Check your connection.');});
+}
+function usTempPassword(){
+  const words='Blue,Calm,Bright,Swift,Clear,Green,River,Maple,Cedar,Harbor,Summit,Meadow'.split(',');
+  const a=new Uint32Array(3);crypto.getRandomValues(a);
+  return words[a[0]%words.length]+words[a[1]%words.length]+(1000+a[2]%9000);
+}
+function usSuggestUsername(){
+  const u=document.getElementById('us-user');
+  if(u.dataset.touched)return;
+  const parts=document.getElementById('us-name').value.trim().toLowerCase().replace(/[^a-z\s.-]/g,'').split(/\s+/).filter(Boolean);
+  u.value=parts.length>1?(parts[0][0]+parts[parts.length-1]).slice(0,40):(parts[0]||'');
+}
+function usLoad(){
+  return usApi('GET','/api/users').then(function(d){usUsers=d.users||[];usRender();}).catch(function(e){alert(e.message);});
+}
+function usRender(){
+  document.getElementById('us-total').textContent=usUsers.length;
+  document.getElementById('us-empty').style.display=usUsers.length?'none':'block';
+  const meId=AUTH_USER?String(AUTH_USER.id):'';
+  document.getElementById('us-tbody').innerHTML=usUsers.map(function(u){
+    const self=String(u.id)===meId;
+    const locked=u.locked_until&&new Date(u.locked_until)>new Date();
+    const status=!u.active?'<span class="qb-status" style="background:#e2e8f0;color:#475569">Deactivated</span>':
+      locked?'<span class="qb-status" style="background:#fee2e2;color:#991b1b">Locked (failed sign-ins)</span>':
+      u.must_change_pw?'<span class="qb-status qb-draft">Must set password</span>':'<span class="qb-status qb-pub">Active</span>';
+    return '<tr>'+
+      '<td><strong>'+qbEsc(u.full_name)+'</strong>'+(self?' <span class="qb-sub">(you)</span>':'')+'</td>'+
+      '<td>'+qbEsc(u.username)+'</td>'+
+      '<td>'+(u.role==='admin'?'🛡️ Admin':'Staff')+'</td>'+
+      '<td>'+status+'</td>'+
+      '<td style="text-align:center">'+u.result_count+'</td>'+
+      '<td>'+(u.last_login_at?qbDate(u.last_login_at):'—')+'</td>'+
+      '<td class="qb-actions">'+
+        '<button class="qb-link" onclick="usResetPassword('+u.id+')">Reset password</button>'+
+        (self?'':'<button class="qb-link" onclick="usSetRole('+u.id+',\''+(u.role==='admin'?'staff':'admin')+'\')">'+(u.role==='admin'?'Make staff':'Make admin')+'</button>'+
+          '<button class="qb-link" onclick="usSetActive('+u.id+','+(!u.active)+')">'+(u.active?'Deactivate':'Activate')+'</button>'+
+          '<button class="qb-link qb-danger" onclick="usDelete('+u.id+')">Delete</button>')+
+      '</td></tr>';
+  }).join('');
+}
+function usFind(id){return usUsers.find(function(u){return String(u.id)===String(id);});}
+function usCreate(){
+  const body={full_name:document.getElementById('us-name').value.trim(),username:document.getElementById('us-user').value.trim(),
+    role:document.getElementById('us-role').value,password:document.getElementById('us-pw').value};
+  if(!body.full_name||!body.username||!body.password){qbMsg('us-msg','Please fill in full name, username and temporary password.');return;}
+  const btn=document.getElementById('us-add');btn.disabled=true;qbMsg('us-msg','Creating…',true);
+  usApi('POST','/api/users',body).then(function(d){
+    qbMsg('us-msg','✓ Created '+d.user.full_name+'. Username: '+d.user.username+' · Temporary password: '+body.password+' — share it privately; they will set their own at first sign-in.',true);
+    ['us-name','us-user','us-pw'].forEach(function(id){document.getElementById(id).value='';});
+    delete document.getElementById('us-user').dataset.touched;
+    document.getElementById('us-role').value='staff';
+    return usLoad();
+  }).catch(function(e){qbMsg('us-msg',e.message);}).then(function(){btn.disabled=false;});
+}
+function usResetPassword(id){
+  const u=usFind(id);if(!u)return;
+  const self=AUTH_USER&&String(AUTH_USER.id)===String(id);
+  if(self){if(confirm('To change your own password, use “Change password” at the top. Open it now?'))location.href='/login.html?change=1';return;}
+  const temp=usTempPassword();
+  if(!confirm('Reset the password for '+u.full_name+'?\n\nTheir new temporary password will be:\n\n    '+temp+'\n\nThey will be signed out and must choose a new password at their next sign-in. This also unlocks a locked account.'))return;
+  usApi('PUT','/api/users?id='+id,{password:temp}).then(function(){
+    qbMsg('us-msg','✓ Password reset for '+u.full_name+'. Temporary password: '+temp+' — share it privately.',true);
+    document.getElementById('us-msg').scrollIntoView({behavior:'smooth',block:'center'});
+    return usLoad();
+  }).catch(function(e){alert(e.message);});
+}
+function usSetRole(id,role){
+  const u=usFind(id);if(!u)return;
+  if(!confirm((role==='admin'?'Give '+u.full_name+' full admin access (users, quiz results, quiz builder)?':'Remove admin access from '+u.full_name+'?')+'\nThey will be signed out.'))return;
+  usApi('PUT','/api/users?id='+id,{role:role}).then(usLoad).catch(function(e){alert(e.message);});
+}
+function usSetActive(id,active){
+  const u=usFind(id);if(!u)return;
+  if(!confirm(active?'Re-activate '+u.full_name+'? They can sign in again.':'Deactivate '+u.full_name+'? They will be signed out and cannot sign in. Their quiz results are kept.'))return;
+  usApi('PUT','/api/users?id='+id,{active:active}).then(usLoad).catch(function(e){alert(e.message);});
+}
+function usDelete(id){
+  const u=usFind(id);if(!u)return;
+  if(!confirm('Permanently delete the account of '+u.full_name+' ('+u.username+')?\n\nTheir '+u.result_count+' quiz result(s) stay in Quiz Results under their name. This cannot be undone. (To block access but keep the account, use Deactivate instead.)'))return;
+  usApi('DELETE','/api/users?id='+id).then(usLoad).catch(function(e){alert(e.message);});
+}
+
+// ── My Results (every signed-in user) ──
+function myResultsLoad(){
+  const box=document.getElementById('my-results');
+  if(!box||!AUTH_USER)return;
+  fetch('/api/quiz-results?mine=true',{credentials:'same-origin'}).then(function(r){return r.ok?r.json():{results:[]};}).then(function(d){
+    const rows=d.results||[];
+    const best={};
+    rows.forEach(function(r){if(!best[r.quiz]||r.score>best[r.quiz].score)best[r.quiz]=r;});
+    const quizzes=Object.keys(best).sort();
+    box.innerHTML=
+      '<div class="ah" onclick="tog(this)"><div class="at"><div class="si ib">📈</div>My Quiz Results <span class="badge bi">'+quizzes.filter(function(q){return best[q].passed;}).length+' passed</span></div><span class="chev">▼</span></div>'+
+      '<div class="ab">'+(rows.length?
+        '<p style="font-size:13px;color:var(--muted);margin-bottom:10px">Best score per quiz · '+rows.length+' attempt'+(rows.length===1?'':'s')+' in total</p>'+
+        '<table class="qb-table"><thead><tr><th>Quiz</th><th>Best score</th><th>Status</th><th>Attempts</th><th>Last attempt</th></tr></thead><tbody>'+
+        quizzes.map(function(q){
+          const b=best[q],n=rows.filter(function(r){return r.quiz===q;}).length,last=rows.find(function(r){return r.quiz===q;});
+          return '<tr><td>'+qbEsc(q)+'</td><td><strong style="color:'+(b.passed?'#16a34a':'#dc2626')+'">'+b.score+'%</strong> <span class="qb-sub">('+b.correct+'/'+b.total+')</span></td>'+
+            '<td><span class="qb-status '+(b.passed?'qb-pub':'qb-draft')+'">'+(b.passed?'Passed':'Not passed yet')+'</span></td><td style="text-align:center">'+n+'</td><td>'+qbDate(last.created_at)+'</td></tr>';
+        }).join('')+'</tbody></table>'
+        :'<p style="font-size:14px;color:var(--muted)">You haven’t completed any quizzes yet. Pick one below to get started.</p>')+
+      '</div>';
+  }).catch(function(){});
 }
 
 // ── RE-LOCK when switching away from the results tab ─────────────────────────
@@ -20515,6 +20763,12 @@ const _origSw=window.sw;
 window.sw=function(id,btn){
   _origSw(id,btn);
   if(id!=='quizbuilder'&&qbPw)qbLock();
+  if(authIsAdmin()){
+    if(id==='results')resultsOpenSession();
+    if(id==='quizbuilder')qbOpenSession();
+    if(id==='users')usLoad();
+  }
+  if(id==='quiz')myResultsLoad();
   if(id!=='results'){
     const dash=document.getElementById('results-dash');
     const lock=document.getElementById('results-lock');
@@ -20529,6 +20783,7 @@ document.addEventListener('DOMContentLoaded',function(){
   setTimeout(buildIndex,600);
   setTimeout(sbarInit,800);
   setTimeout(resultsFlushPending,1500);
+  authLoad();
   dbqLoad();
 });
 
@@ -20549,7 +20804,7 @@ function printWCForm(){
 
 // ── Emergency Disclaimer — auto-insert into all clinical tab panels ──────────
 (function(){
-  const EXCLUDE = ['panel-ov','panel-about','panel-fml','panel-dir','panel-support','panel-portal','panel-cala','panel-mco','panel-quizbuilder'];
+  const EXCLUDE = ['panel-ov','panel-about','panel-fml','panel-dir','panel-support','panel-portal','panel-cala','panel-mco','panel-quizbuilder','panel-users'];
   const DISCLAIMER = `
   <div style="display:flex;align-items:flex-start;gap:14px;background:#fff1f2;border:2px solid #dc2626;border-radius:10px;padding:14px 18px;margin-bottom:20px;">
     <div style="font-size:28px;line-height:1;flex-shrink:0;">🚨</div>

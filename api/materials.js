@@ -19,8 +19,9 @@ const LIST_COLUMNS = `id, title, kind, department, file_name, status, length(con
 
 export default function handler(req, res) {
   return withErrors(req, res, async () => {
-    const role = getRole(req);
-    if (!role) return res.status(401).json({ error: 'Incorrect password or API key.' });
+    const role = await getRole(req);
+    if (!role || role === 'pending') return res.status(401).json({ error: 'Please sign in.' });
+    if (role !== 'admin' && role !== 'api') return res.status(403).json({ error: 'Admins only.' });
     const id = req.query?.id !== undefined ? parseId(req.query.id) : undefined;
     if (id === null) return res.status(400).json({ error: 'Invalid id.' });
 
