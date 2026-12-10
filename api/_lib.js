@@ -73,7 +73,22 @@ export function ensureSchema() {
         source       TEXT        NOT NULL DEFAULT 'admin',
         created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
         updated_at   TIMESTAMPTZ NOT NULL DEFAULT now()
-      );`).catch((err) => { schemaReady = null; throw err; });
+      );
+      CREATE TABLE IF NOT EXISTS ai_jobs (
+        id           BIGSERIAL PRIMARY KEY,
+        material_id  BIGINT      NOT NULL REFERENCES training_materials(id) ON DELETE CASCADE,
+        count        INTEGER     NOT NULL DEFAULT 10,
+        status       TEXT        NOT NULL DEFAULT 'queued',
+        attempts     INTEGER     NOT NULL DEFAULT 0,
+        quiz_id      BIGINT      REFERENCES quizzes(id) ON DELETE SET NULL,
+        error        TEXT        NOT NULL DEFAULT '',
+        requested_by BIGINT      REFERENCES users(id) ON DELETE SET NULL,
+        created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+        started_at   TIMESTAMPTZ,
+        finished_at  TIMESTAMPTZ,
+        updated_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+      );
+      CREATE INDEX IF NOT EXISTS ai_jobs_status_idx ON ai_jobs (status, id);`).catch((err) => { schemaReady = null; throw err; });
   }
   return schemaReady;
 }

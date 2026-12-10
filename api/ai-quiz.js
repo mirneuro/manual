@@ -1,0 +1,273 @@
+// AI quiz generation through a job queue.
+//
+// The AI model (Ollama on the practice's Mac mini) is never reachable from the internet. Instead a small
+// worker on the Mac asks this API for work, runs the model locally, and sends the reply back. The quiz is
+// saved as a DRAFT (source 'ai') for an admin to review before publishing.
+//
+// Admin (signed-in admin, or the x-admin-password header):
+//   GET    /api/ai-quiz              { jobs }  queued/working jobs, plus those finished in the last day
+//   GET    /api/ai-quiz?id=5         { job }
+//   POST   /api/ai-quiz              { material_id, count? }  → 201 { job }  (queues a job)
+//   DELETE /api/ai-quiz?id=5         cancel a job that has not finished
+//
+// Worker (x-api-key: QUIZ_API_KEY):
+//   POST   /api/ai-quiz?action=claim          → { job: null } or { job: { id, material_title, request } }
+//          request = OpenAI-compatible chat body (model, messages, ...) to send to the local model
+//   POST   /api/ai-quiz?action=complete&id=5  { reply }  the model's text → { quiz_id, question_count, skipped }
+//   POST   /api/ai-quiz?action=fail&id=5      { error }   → the job is retried once, then marked failed
+//
+// The worker polls every few seconds. So that those polls do not keep the Neon database awake (its free plan
+// has a monthly compute limit), an "idle" marker is kept in Vercel's Runtime Cache: while it is set, a poll
+// is answered without touching the database. Queuing a job removes the marker. The marker expires after
+// IDLE_TTL seconds anyway, so a lost cache update only delays a job, it never loses it.
+//
+// Optional environment variables: AI_MODEL (default gpt-oss:20b), AI_REASONING_EFFORT (low|medium|high,
+// default medium), AI_MAX_INPUT_CHARS (default 40000).
+
+import { getCache } from '@vercel/functions';
+import {
+  pool, getAuth, parseBody, parseId, cleanLine, cleanText, validateQuestions, withErrors,
+} from './_lib.js';
+
+const MIN_COUNT = 3;
+const MAX_COUNT = 25;
+const MAX_ATTEMPTS = 2;
+const STALE_MINUTES = 20;     // a job "working" longer than this is given back (or failed)
+const IDLE_TTL = 1800;        // seconds the idle marker lives
+const IDLE_KEY = 'mn-ai-jobs-idle';
+const JOB_COLUMNS = `id, material_id, count, status, attempts, quiz_id, error, created_at, started_at, finished_at,
+  (SELECT title FROM training_materials m WHERE m.id = ai_jobs.material_id) AS material_title`;
+
+function settings() {
+  return {
+    model: (process.env.AI_MODEL || 'gpt-oss:20b').trim(),
+    effort: ['low', 'medium', 'high'].includes(process.env.AI_REASONING_EFFORT) ? process.env.AI_REASONING_EFFORT : 'medium',
+    maxInput: Number(process.env.AI_MAX_INPUT_CHARS) > 0 ? Number(process.env.AI_MAX_INPUT_CHARS) : 40_000,
+  };
+}
+
+// ── Idle marker (Runtime Cache; failures only mean an extra database check) ──
+async function isMarkedIdle() {
+  try { return (await getCache().get(IDLE_KEY)) === 'idle'; } catch (err) { console.warn('cache get failed:', err.message); return false; }
+}
+async function markIdle() {
+  try { await getCache().set(IDLE_KEY, 'idle', { ttl: IDLE_TTL }); } catch (err) { console.warn('cache set failed:', err.message); }
+}
+async function clearIdle() {
+  try { await getCache().delete(IDLE_KEY); } catch (err) { console.warn('cache delete failed:', err.message); }
+}
+
+// ── Prompt ──
+function buildMessages(material, count, truncated) {
+  const system = [
+    'You write multiple-choice training quizzes for staff of a neurology medical practice.',
+    'Use ONLY facts stated in the training material. Do not invent policies, numbers or names.',
+    `Write exactly ${count} questions. Each question has 4 answer options and exactly ONE option that is clearly correct;`,
+    'the other three must be clearly wrong according to the material (no "all of the above", no partially correct options).',
+    'Test practical knowledge staff need on the job. Keep questions and options short and unambiguous.',
+    'Give a one-sentence explanation of why the correct answer is right.',
+    'Reply with JSON only, no other text, in this exact shape:',
+    '{"questions":[{"q":"question text","opts":["option A","option B","option C","option D"],"ans":0,"exp":"explanation"}]}',
+    '"ans" is the 0-based index of the correct option in "opts".',
+  ].join('\n');
+  const user = [
+    `Training material: ${material.title}`,
+    material.department ? `Department: ${material.department}` : '',
+    truncated ? '(The material was shortened; write questions only about the part shown.)' : '',
+    '',
+    '<material>',
+    material.content,
+    '</material>',
+  ].filter((l) => l !== '').join('\n');
+  return [{ role: 'system', content: system }, { role: 'user', content: user }];
+}
+
+/** Pulls the questions out of the model's reply (it may add code fences or text around the JSON). */
+function parseReply(text) {
+  const s = String(text || '').replace(/```(?:json)?/gi, '');
+  const tryParse = (from, to) => { try { return JSON.parse(s.slice(from, to + 1)); } catch { return null; } };
+  const obj = tryParse(s.indexOf('{'), s.lastIndexOf('}'));
+  if (Array.isArray(obj?.questions)) return obj.questions;
+  const arr = tryParse(s.indexOf('['), s.lastIndexOf(']'));
+  return Array.isArray(arr) ? arr : null;
+}
+
+// ── Worker actions ──
+async function claim(res) {
+  if (await isMarkedIdle()) return res.status(200).json({ job: null });
+
+  // Jobs whose worker vanished: fail them after MAX_ATTEMPTS, otherwise they are picked up again below.
+  await pool.query(
+    `UPDATE ai_jobs SET status = 'failed', error = 'The AI worker stopped before finishing.', finished_at = now(), updated_at = now()
+      WHERE status = 'working' AND started_at < now() - interval '${STALE_MINUTES} minutes' AND attempts >= $1`,
+    [MAX_ATTEMPTS]
+  );
+  const { rows } = await pool.query(
+    `UPDATE ai_jobs SET status = 'working', attempts = attempts + 1, started_at = now(), error = '', updated_at = now()
+      WHERE id = (
+        SELECT id FROM ai_jobs
+         WHERE status = 'queued' OR (status = 'working' AND started_at < now() - interval '${STALE_MINUTES} minutes')
+         ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED)
+      RETURNING id, material_id, count`
+  );
+  const job = rows[0];
+  if (!job) {
+    const busy = await pool.query(`SELECT 1 FROM ai_jobs WHERE status IN ('queued', 'working') LIMIT 1`);
+    if (!busy.rows.length) await markIdle();
+    return res.status(200).json({ job: null });
+  }
+
+  const cfg = settings();
+  const m = await pool.query('SELECT id, title, department, content FROM training_materials WHERE id = $1', [job.material_id]);
+  const material = m.rows[0];
+  const truncated = material.content.length > cfg.maxInput;
+  if (truncated) material.content = material.content.slice(0, cfg.maxInput);
+  return res.status(200).json({
+    job: {
+      id: job.id,
+      material_title: material.title,
+      truncated,
+      request: {
+        model: cfg.model,
+        reasoning_effort: cfg.effort,
+        messages: buildMessages(material, job.count, truncated),
+        response_format: { type: 'json_object' },
+        temperature: 0.3,
+      },
+    },
+  });
+}
+
+async function complete(req, res, id) {
+  const body = parseBody(req);
+  if (!body || typeof body.reply !== 'string') return res.status(400).json({ error: 'reply (text) is required.' });
+  const { rows } = await pool.query(
+    `SELECT j.id, j.status, j.count, m.id AS material_id, m.title, m.department, length(m.content) AS chars
+       FROM ai_jobs j JOIN training_materials m ON m.id = j.material_id WHERE j.id = $1`, [id]
+  );
+  const job = rows[0];
+  if (!job) return res.status(404).json({ error: 'Job not found.' });
+  if (job.status !== 'working') return res.status(409).json({ error: `Job is ${job.status}; the reply was discarded.` });
+
+  const list = parseReply(body.reply);
+  const questions = [];
+  let skipped = 0;
+  for (const item of (list || []).slice(0, MAX_COUNT)) {
+    const v = validateQuestions([item]);
+    if (v.error) skipped++; else questions.push(v.questions[0]);
+  }
+  if (!questions.length) {
+    console.error('AI reply without usable questions:', body.reply.slice(0, 500));
+    return fail(res, id, 'The AI did not return usable questions.');
+  }
+
+  const truncated = job.chars > settings().maxInput;
+  const description = cleanText(
+    `AI-generated from “${job.title}”${truncated ? ' (first part of the material)' : ''}. Review every answer before publishing.`, 2000
+  );
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const ins = await client.query(
+      `INSERT INTO quizzes (title, department, description, material_id, questions, status, source)
+       VALUES ($1, $2, $3, $4, $5::jsonb, 'draft', 'ai') RETURNING id`,
+      [cleanLine(`${job.title} — AI Quiz`, 200), job.department, description, job.material_id, JSON.stringify(questions)]
+    );
+    const upd = await client.query(
+      `UPDATE ai_jobs SET status = 'done', quiz_id = $2, error = $3, finished_at = now(), updated_at = now()
+        WHERE id = $1 AND status = 'working'`,
+      [id, ins.rows[0].id, skipped ? `${skipped} unusable question(s) left out.` : '']
+    );
+    if (!upd.rowCount) { await client.query('ROLLBACK'); return res.status(409).json({ error: 'Job was cancelled.' }); }
+    await client.query('COMMIT');
+    return res.status(200).json({ quiz_id: ins.rows[0].id, question_count: questions.length, skipped });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+async function fail(res, id, message) {
+  const msg = cleanLine(message || 'The AI worker reported an error.', 500);
+  const { rows } = await pool.query(
+    `UPDATE ai_jobs
+        SET status = CASE WHEN attempts < $3 THEN 'queued' ELSE 'failed' END,
+            error = $2, finished_at = CASE WHEN attempts < $3 THEN NULL ELSE now() END, updated_at = now()
+      WHERE id = $1 AND status = 'working' RETURNING status`,
+    [id, msg, MAX_ATTEMPTS]
+  );
+  if (!rows.length) return res.status(409).json({ error: 'Job is not running.' });
+  if (rows[0].status === 'queued') await clearIdle();
+  return res.status(200).json({ status: rows[0].status });
+}
+
+// ── Handler ──
+export default function handler(req, res) {
+  return withErrors(req, res, async () => {
+    const { role, user } = await getAuth(req);
+    if (!role || role === 'pending') return res.status(401).json({ error: 'Please sign in.' });
+    const id = req.query?.id !== undefined ? parseId(req.query.id) : undefined;
+    if (id === null) return res.status(400).json({ error: 'Invalid id.' });
+    const action = req.query?.action;
+
+    if (role === 'api') {
+      if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed.' });
+      if (action === 'claim') return claim(res);
+      if (!id) return res.status(400).json({ error: 'id is required.' });
+      if (action === 'complete') return complete(req, res, id);
+      if (action === 'fail') return fail(res, id, parseBody(req)?.error);
+      return res.status(400).json({ error: 'Unknown action.' });
+    }
+    if (role !== 'admin') return res.status(403).json({ error: 'Admins only.' });
+
+    if (req.method === 'GET') {
+      if (id) {
+        const { rows } = await pool.query(`SELECT ${JOB_COLUMNS} FROM ai_jobs WHERE id = $1`, [id]);
+        if (!rows.length) return res.status(404).json({ error: 'Job not found.' });
+        if (rows[0].status === 'queued') await clearIdle(); // a waiting admin keeps the queue visible to the worker
+        return res.status(200).json({ job: rows[0] });
+      }
+      const { rows } = await pool.query(
+        `SELECT ${JOB_COLUMNS} FROM ai_jobs
+          WHERE status IN ('queued', 'working') OR finished_at > now() - interval '1 day'
+          ORDER BY id DESC LIMIT 50`
+      );
+      return res.status(200).json({ jobs: rows });
+    }
+
+    if (req.method === 'POST') {
+      const body = parseBody(req);
+      if (!body) return res.status(400).json({ error: 'Invalid JSON body.' });
+      const materialId = parseId(body.material_id);
+      if (!materialId) return res.status(400).json({ error: 'material_id is required.' });
+      const count = Math.min(MAX_COUNT, Math.max(MIN_COUNT, Math.round(Number(body.count) || 10)));
+      const m = await pool.query('SELECT 1 FROM training_materials WHERE id = $1', [materialId]);
+      if (!m.rows.length) return res.status(404).json({ error: 'Material not found.' });
+      const active = await pool.query(
+        `SELECT id FROM ai_jobs WHERE material_id = $1 AND status IN ('queued', 'working') LIMIT 1`, [materialId]
+      );
+      if (active.rows.length) return res.status(409).json({ error: 'An AI quiz for this material is already being made.' });
+      const { rows } = await pool.query(
+        `INSERT INTO ai_jobs (material_id, count, requested_by) VALUES ($1, $2, $3) RETURNING ${JOB_COLUMNS}`,
+        [materialId, count, user?.id ?? null]
+      );
+      await clearIdle();
+      return res.status(201).json({ job: rows[0] });
+    }
+
+    if (req.method === 'DELETE') {
+      if (!id) return res.status(400).json({ error: 'id is required.' });
+      const { rows } = await pool.query(
+        `UPDATE ai_jobs SET status = 'cancelled', finished_at = now(), updated_at = now()
+          WHERE id = $1 AND status IN ('queued', 'working') RETURNING ${JOB_COLUMNS}`, [id]
+      );
+      if (!rows.length) return res.status(409).json({ error: 'This job has already finished.' });
+      return res.status(200).json({ job: rows[0] });
+    }
+
+    res.setHeader('Allow', 'GET, POST, DELETE');
+    return res.status(405).json({ error: 'Method not allowed.' });
+  });
+}
