@@ -18330,7 +18330,8 @@ document.addEventListener('DOMContentLoaded',function(){
     <div class="acc">
       <div class="ah" onclick="tog(this)"><div class="at"><div class="si ib">🤖</div>Connecting the AI quiz generator (Ollama system)</div><span class="chev">▼</span></div>
       <div class="ab">
-        <p style="font-size:14px;margin-bottom:10px">The AI system talks to this manual through its API. Give it the <code>QUIZ_API_KEY</code> (set in Vercel → Environment Variables) and send it as the <code>x-api-key</code> header. With that key it can read material and submit quizzes as <strong>drafts</strong>; an admin still reviews and publishes them here.</p>
+        <p style="font-size:14px;margin-bottom:10px"><strong>🤖 AI quiz button:</strong> clicking it on a material queues a job. The quiz worker on the office Mac mini (<code>tools/ai-worker</code> in the repository) picks the job up within about 15 seconds, writes the quiz with the local Ollama model, and the quiz appears here as a <strong>Draft</strong>. The worker needs the same <code>QUIZ_API_KEY</code> that is set in Vercel → Environment Variables. Nothing on the Mac is exposed to the internet.</p>
+        <p style="font-size:14px;margin-bottom:10px">Other scripts can also use the API directly with that key, sent as the <code>x-api-key</code> header. With it they can read material and submit quizzes as <strong>drafts</strong>; an admin still reviews and publishes them here.</p>
         <table class="qb-table" style="font-size:13px">
           <thead><tr><th>Step</th><th>Request</th></tr></thead>
           <tbody>
@@ -20183,6 +20184,7 @@ function qbLoad(){
   return Promise.all([qbApi('GET','/api/materials'),qbApi('GET','/api/quizzes')]).then(function(r){
     qbMaterials=r[0].materials||[];qbQuizzes=r[1].quizzes||[];
     qbRenderMaterials();qbRenderQuizzes();
+    if(!qbAiTimer)qbAiLoadJobs();
   }).catch(function(e){alert(e.message);});
 }
 
@@ -20326,6 +20328,7 @@ function qbRenderMaterials(){
       '<td>'+qbDate(m.created_at)+'</td>'+
       '<td class="qb-actions"><button class="qb-link" onclick="qbViewMaterial('+m.id+')">View</button>'+
         '<button class="qb-link" onclick="qbQuizFromMaterial('+m.id+')">Build quiz</button>'+
+        qbAiButton(m)+
         '<button class="qb-link qb-danger" onclick="qbDeleteMaterial('+m.id+')">Delete</button></td>'+
     '</tr>';
   }).join('');
@@ -20350,6 +20353,70 @@ function qbDeleteMaterial(id){
 function qbQuizFromMaterial(id){
   const m=qbMaterials.find(function(x){return x.id==id;});
   qbEditQuiz(null,m);
+}
+// ── AI quiz generation ──
+// The request is queued; the AI worker on the practice's Mac mini picks it up, and the quiz arrives as a Draft.
+let qbAiJobs={},qbAiTimer=null; // material id → active job (queued/working)
+function qbAiButton(m){
+  const j=qbAiJobs[String(m.id)];
+  const label=!j?'🤖 AI quiz':j.status==='working'?'⚙️ Generating…':'⏳ Queued…';
+  return '<button class="qb-link qb-ai-btn" data-id="'+m.id+'" onclick="qbAiQuiz('+m.id+')" title="'+(j?'Click to cancel':'Let the AI draft a quiz from this material')+'">'+label+'</button>';
+}
+function qbAiLoadJobs(){
+  return qbApi('GET','/api/ai-quiz').then(function(d){
+    qbAiJobs={};
+    (d.jobs||[]).forEach(function(j){if(j.status==='queued'||j.status==='working')qbAiJobs[String(j.material_id)]=j;});
+    qbRenderMaterials();qbAiSchedule();
+  }).catch(function(){});
+}
+function qbAiSchedule(){
+  clearTimeout(qbAiTimer);qbAiTimer=null;
+  if(Object.keys(qbAiJobs).length&&qbPw)qbAiTimer=setTimeout(qbAiPoll,5000);
+}
+function qbAiPoll(){
+  const jobs=Object.keys(qbAiJobs).map(function(k){return qbAiJobs[k];});
+  Promise.all(jobs.map(function(j){
+    return qbApi('GET','/api/ai-quiz?id='+j.id).then(function(d){return d.job;},function(){return j;});
+  })).then(function(list){
+    let finished=null,failed=[];
+    list.forEach(function(j){
+      const k=String(j.material_id);
+      if(j.status==='queued'||j.status==='working'){qbAiJobs[k]=j;return;}
+      delete qbAiJobs[k];
+      if(j.status==='done')finished=j;
+      else if(j.status==='failed')failed.push(j);
+    });
+    qbRenderMaterials();
+    if(failed.length)alert(failed.map(function(j){return 'AI quiz for “'+(j.material_title||'material')+'” failed: '+(j.error||'unknown error');}).join('\n'));
+    if(finished){
+      return qbLoad().then(function(){
+        qbEditQuiz(finished.quiz_id);
+        const q=qbQuizzes.find(function(x){return String(x.id)===String(finished.quiz_id);});
+        const n=q?q.question_count:0;
+        let note='🤖 AI drafted '+n+' question'+(n===1?'':'s')+' from “'+(finished.material_title||'')+'”. Check every correct answer, then Save or Publish.';
+        if(finished.error)note+=' ('+finished.error+')';
+        qbMsg('qb-e-msg',note,true);
+      });
+    }
+  }).then(qbAiSchedule,qbAiSchedule);
+}
+function qbAiQuiz(id){
+  const m=qbMaterials.find(function(x){return x.id==id;});
+  const name=m?m.title:id;
+  const active=qbAiJobs[String(id)];
+  if(active){
+    if(!confirm('Cancel the AI quiz for “'+name+'”?'))return;
+    qbApi('DELETE','/api/ai-quiz?id='+active.id).then(function(){delete qbAiJobs[String(id)];qbRenderMaterials();})
+      .catch(function(e){alert(e.message);qbAiLoadJobs();});
+    return;
+  }
+  const answer=prompt('Make an AI quiz from “'+name+'”.\n\nHow many questions? (3–25)\n\nThe AI on the office Mac mini writes it; this usually takes a few minutes. You can keep working. The quiz is saved as a Draft so you can check every answer before publishing.','10');
+  if(answer===null)return;
+  const count=parseInt(answer,10);
+  if(!(count>=3&&count<=25)){alert('Please enter a number from 3 to 25.');return;}
+  qbApi('POST','/api/ai-quiz',{material_id:id,count:count}).then(function(d){
+    qbAiJobs[String(id)]=d.job;qbRenderMaterials();qbAiSchedule();
+  }).catch(function(e){alert(e.message);});
 }
 
 // ── Quizzes list ──
