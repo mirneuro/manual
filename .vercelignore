@@ -1,0 +1,5 @@
+# Local-only files: not needed on the live site.
+dev/
+tools/
+.claude/
+.localdb/
