@@ -88,7 +88,9 @@ export function ensureSchema() {
         finished_at  TIMESTAMPTZ,
         updated_at   TIMESTAMPTZ NOT NULL DEFAULT now()
       );
-      CREATE INDEX IF NOT EXISTS ai_jobs_status_idx ON ai_jobs (status, id);`).catch((err) => { schemaReady = null; throw err; });
+      CREATE INDEX IF NOT EXISTS ai_jobs_status_idx ON ai_jobs (status, id);
+      -- how many questions each attempt draws at random from the quiz's bank (0 = all of them)
+      ALTER TABLE quizzes ADD COLUMN IF NOT EXISTS per_attempt INTEGER NOT NULL DEFAULT 0;`).catch((err) => { schemaReady = null; throw err; });
   }
   return schemaReady;
 }

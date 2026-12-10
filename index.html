@@ -18307,6 +18307,8 @@ document.addEventListener('DOMContentLoaded',function(){
         <label class="qb-field"><span>Source material</span><select id="qb-e-material"></select></label>
       </div>
       <label class="qb-field" style="margin-top:10px"><span>Description (shown to staff)</span><input id="qb-e-desc" type="text" maxlength="2000" placeholder="Optional — what this quiz covers"></label>
+      <label class="qb-field" style="margin-top:10px;max-width:420px"><span>Questions per attempt</span><input id="qb-e-per" type="number" min="0" max="1000" step="1" placeholder="All">
+        <small style="color:var(--muted);font-size:12px">Each person gets this many questions picked at random from the bank, in random order with shuffled options. Leave empty for all questions (still shuffled).</small></label>
 
       <div style="display:flex;justify-content:space-between;align-items:center;margin:18px 0 8px;flex-wrap:wrap;gap:8px">
         <strong style="color:var(--primary)">Questions <span id="qb-e-count" class="qb-pill">0</span></strong>
@@ -18934,6 +18936,23 @@ const hqData=[
 ];
 let hqState={};
 
+// ── Random quiz sets ──
+// Every attempt gets its own copy of the questions: random order, options shuffled (the answer key follows
+// its option), and, when `count` is smaller than the bank, only that many questions picked at random.
+// So two people sitting side by side see different questions or the same ones in a different order and
+// with different A/B/C/D letters.
+function qzShuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));const t=a[i];a[i]=a[j];a[j]=t;}return a;}
+function qzPrepare(bank,count){
+  const n=count>0&&count<bank.length?count:bank.length;
+  return qzShuffle(bank.slice()).slice(0,n).map(function(q){
+    const order=qzShuffle(q.opts.map(function(_,i){return i;}));
+    return Object.assign({},q,{opts:order.map(function(i){return q.opts[i];}),ans:order.indexOf(q.ans)});
+  });
+}
+// Replaces the contents of a quiz array in place (the built-in quizzes keep their const arrays).
+function qzFill(target,bank,count){target.splice.apply(target,[0,target.length].concat(qzPrepare(bank,count)));}
+const HQ_BANK=hqData.slice();
+
 function hqEnableName(){
   const btn=document.getElementById('hq-start-btn');
   const ok=document.getElementById('hq-name').value.trim().length>=2;
@@ -18945,6 +18964,7 @@ function hqEnableName(){
 function hqStart(){
   const name=document.getElementById('hq-name').value.trim();
   if(!name)return;
+  qzFill(hqData,HQ_BANK);
   hqState={name,current:0,correct:0,answers:[]};
   document.getElementById('hq-start').style.display='none';
   document.getElementById('hq-results').style.display='none';
@@ -19408,6 +19428,9 @@ const gqData={
 };
 
 const gqState={};
+// The full question bank of each quiz, and how many questions an attempt draws (0 = all).
+const gqBank={},gqPerAttempt={};
+Object.keys(gqData).forEach(function(p){gqBank[p]=gqData[p];});
 
 function gqInit(pfx){if(!gqState[pfx])gqState[pfx]={current:0,correct:0,picked:null,done:false};}
 
@@ -19415,6 +19438,7 @@ function gqStart(pfx){
   gqInit(pfx);
   const name=(document.getElementById('gq-'+pfx+'-name')||{}).value||'';
   if(!name.trim()){alert('Please enter your name to begin.');return;}
+  gqData[pfx]=qzPrepare(gqBank[pfx]||gqData[pfx],gqPerAttempt[pfx]||0);
   gqState[pfx]={current:0,correct:0,picked:null,done:false,name:name.trim()};
   document.getElementById('gq-'+pfx+'-start').style.display='none';
   document.getElementById('gq-'+pfx+'-quiz').style.display='block';
@@ -19761,6 +19785,7 @@ const sbarQuizData=[
 ];
 
 let sbarQState={current:0,correct:0,answers:[],name:''};
+const SBAR_BANK=sbarQuizData.slice();
 
 function sbarInit(){
   sbarQState={current:0,correct:0,answers:[],name:''};
@@ -19784,6 +19809,7 @@ function sbarEnableName(){
 function sbarStart(){
   sbarQState.name=document.getElementById('sbar-name-inp').value.trim();
   if(!sbarQState.name)return;
+  qzFill(sbarQuizData,SBAR_BANK);
   sbarQState.current=0;sbarQState.correct=0;sbarQState.answers=[];
   const wrap=document.getElementById('sbar-quiz-wrap');
   wrap.innerHTML=`
@@ -20435,10 +20461,10 @@ function qbAiQuiz(id){
       .catch(function(e){alert(e.message);qbAiLoadJobs();});
     return;
   }
-  const answer=prompt('Make an AI quiz from “'+name+'”.\n\nHow many questions? (3–25)\n\nThe AI on the office Mac mini writes it; this usually takes a few minutes. You can keep working. The quiz is saved as a Draft so you can check every answer before publishing.','10');
+  const answer=prompt('Make an AI quiz from “'+name+'”.\n\nHow many questions? (3–40)\n\nTip: make a bigger bank (e.g. 30) and set “Questions per attempt” (e.g. 15) in the quiz, so every person gets a different set.\n\nThe AI on the office Mac mini writes it; this usually takes a few minutes. You can keep working. The quiz is saved as a Draft so you can check every answer before publishing.','30');
   if(answer===null)return;
   const count=parseInt(answer,10);
-  if(!(count>=3&&count<=25)){alert('Please enter a number from 3 to 25.');return;}
+  if(!(count>=3&&count<=40)){alert('Please enter a number from 3 to 40.');return;}
   qbApi('POST','/api/ai-quiz',{material_id:id,count:count}).then(function(d){
     qbAiJobs[String(id)]=d.job;qbRenderMaterials();qbAiSchedule();
   }).catch(function(e){alert(e.message);});
@@ -20454,7 +20480,7 @@ function qbRenderQuizzes(){
     return '<tr>'+
       '<td><strong>'+qbEsc(q.title)+'</strong>'+(q.description?'<div class="qb-sub">'+qbEsc(q.description)+'</div>':'')+'</td>'+
       '<td>'+qbEsc(q.department)+'</td>'+
-      '<td style="text-align:center">'+q.question_count+'</td>'+
+      '<td style="text-align:center">'+q.question_count+(q.per_attempt>0&&q.per_attempt<q.question_count?'<div class="qb-sub">'+q.per_attempt+' per attempt</div>':'')+'</td>'+
       '<td><span class="qb-status '+(pub?'qb-pub':'qb-draft')+'">'+(pub?'Published':'Draft')+'</span></td>'+
       '<td>'+(q.source==='ai'?'🤖 AI':'👤 Admin')+'</td>'+
       '<td>'+qbDate(q.updated_at)+'</td>'+
@@ -20482,6 +20508,7 @@ function qbEditQuiz(id,fromMaterial){
   document.getElementById('qb-e-heading').textContent=q?'Edit Quiz':'New Quiz';
   document.getElementById('qb-e-title').value=q?q.title:(fromMaterial?fromMaterial.title+' — Quiz':'');
   document.getElementById('qb-e-desc').value=q?q.description:'';
+  document.getElementById('qb-e-per').value=q&&q.per_attempt?q.per_attempt:'';
   const dept=q?q.department:(fromMaterial?fromMaterial.department:QB_DEPARTMENTS[0]);
   const ds=document.getElementById('qb-e-dept');
   if(dept&&!Array.from(ds.options).some(function(o){return o.value===dept;}))ds.insertAdjacentHTML('beforeend','<option value="'+qbEsc(dept)+'">'+qbEsc(dept)+'</option>');
@@ -20603,9 +20630,12 @@ function qbSaveQuiz(status){
     department:document.getElementById('qb-e-dept').value,
     description:document.getElementById('qb-e-desc').value.trim(),
     material_id:document.getElementById('qb-e-material').value||null,
+    per_attempt:Number(document.getElementById('qb-e-per').value||0),
     questions:questions,status:status
   };
   if(!body.title){qbMsg('qb-e-msg','Please enter a quiz title.');return;}
+  if(!Number.isInteger(body.per_attempt)||body.per_attempt<0){qbMsg('qb-e-msg','Questions per attempt must be a whole number (or empty for all).');return;}
+  if(body.per_attempt>questions.length){qbMsg('qb-e-msg','Questions per attempt ('+body.per_attempt+') is more than the '+questions.length+' questions in the bank.');return;}
   if(status==='published'&&!questions.length){qbMsg('qb-e-msg','Add at least one question before publishing.');return;}
   if(status==='published'&&!confirm('Publish “'+body.title+'” with '+questions.length+' question'+(questions.length===1?'':'s')+'? All staff will see it in the Quiz Center.'))return;
   if(qbSaving)return; // a second click while saving would create a duplicate quiz
@@ -20623,7 +20653,7 @@ function qbSaveQuiz(status){
 
 // ── Published database quizzes in the Quiz Center ──
 function dbqBlock(pfx,quiz){
-  const n=quiz.questions.length;
+  const n=quiz.per_attempt>0&&quiz.per_attempt<quiz.questions.length?quiz.per_attempt:quiz.questions.length;
   const dept=quiz.department?'<span class="badge bi">'+qbEsc(quiz.department)+'</span>':'';
   return '<div class="acc dbq-acc">'+
     '<div class="ah" onclick="tog(this)"><div class="at"><div class="si ig">🎓</div>'+qbEsc(quiz.title)+' '+dept+'</div><span class="chev">▼</span></div>'+
@@ -20662,7 +20692,7 @@ function dbqLoad(){
       if(p.indexOf('dbq')===0){const el=document.getElementById('gq-'+p+'-quiz');if(el&&el.style.display==='block')busy[p]=true;}
     });
     if(Object.keys(busy).length)return;
-    list.forEach(function(q){const p='dbq'+q.id;gqData[p]=q.questions;gqExtraTitles[p]=q.title;});
+    list.forEach(function(q){const p='dbq'+q.id;gqData[p]=gqBank[p]=q.questions;gqPerAttempt[p]=q.per_attempt||0;gqExtraTitles[p]=q.title;});
     box.innerHTML=list.length?
       '<div class="sub" style="margin-top:22px"><div class="sub-title">🆕 Additional Quizzes</div></div>'+list.map(function(q){return dbqBlock('dbq'+q.id,q);}).join(''):'';
     box.querySelectorAll('input[id$="-name"]').forEach(authLockName);
