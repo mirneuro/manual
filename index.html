@@ -196,6 +196,24 @@ table.fml-plans tr:hover td{background:#f7fafc;}
 .qb-opt-row{display:flex;align-items:center;gap:8px;margin:4px 0;}
 .qb-opt-row input[type=radio]{width:18px;height:18px;flex-shrink:0;accent-color:#16a34a;cursor:pointer;}
 .qb-add-opt{align-self:flex-start;}
+/* material upload */
+.qb-steps{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;}
+.qb-step{flex:1;min-width:170px;display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:10px;background:#f1f5f9;color:var(--muted);font-size:13px;font-weight:600;}
+.qb-step b{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:#cbd5e1;color:#fff;font-size:12px;flex-shrink:0;}
+.qb-step.on{background:#e0f2fe;color:var(--primary);} .qb-step.on b{background:var(--accent);}
+.qb-step.done{background:#dcfce7;color:#15803d;} .qb-step.done b{background:#16a34a;}
+.qb-drop{border:2.5px dashed #93c5fd;border-radius:12px;background:#f8fbff;padding:22px 16px;text-align:center;cursor:pointer;transition:background .15s,border-color .15s;}
+.qb-drop:hover,.qb-drop:focus{background:#eff6ff;border-color:var(--accent);outline:none;}
+.qb-drop.over{background:#dbeafe;border-color:var(--primary);}
+.qb-files{display:flex;flex-direction:column;gap:6px;margin-top:8px;}
+.qb-file{display:flex;align-items:center;gap:10px;padding:8px 12px;border:1px solid var(--border);border-radius:8px;font-size:13px;background:#fff;}
+.qb-file .nm{font-weight:600;color:var(--text);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.qb-file .st{color:var(--muted);white-space:nowrap;}
+.qb-file.ok .st{color:#16a34a;} .qb-file.err .st{color:#dc2626;white-space:normal;}
+.qb-checks{display:flex;flex-direction:column;gap:6px;margin-top:8px;font-size:13px;}
+.qb-check{padding:8px 12px;border-radius:8px;line-height:1.45;}
+.qb-check.ok{background:#f0fdf4;color:#166534;} .qb-check.warn{background:#fffbeb;color:#92400e;border:1px solid #fde68a;} .qb-check.bad{background:#fef2f2;color:#991b1b;border:1px solid #fecaca;}
+.qb-editing{box-shadow:0 0 0 3px #fde68a;}
 /* Admin-only tabs and overview cards: hidden until the sign-in check confirms an admin (body.is-admin). */
 body:not(.is-admin) .tb[onclick*="'results'"],body:not(.is-admin) .tb[onclick*="'quizbuilder'"],body:not(.is-admin) .tb[onclick*="'users'"],
 body:not(.is-admin) .ovc[onclick*="'results'"],body:not(.is-admin) .ovc[onclick*="'quizbuilder'"],body:not(.is-admin) .ovc[onclick*="'users'"]{display:none!important;}
@@ -18210,8 +18228,8 @@ document.addEventListener('DOMContentLoaded',function(){
 <div id="panel-quizbuilder" class="tab-panel">
   <div class="dept-hdr">
     <h2>🛠️ Quiz Builder — Admin</h2>
-    <p>Add training material (presentations, meeting notes, scenarios) to the database, build quizzes from it, and publish them to the Quiz Center. Uses the same admin password as Quiz Results.</p>
-    <div class="tags"><span class="tag">Admin Only</span><span class="tag">Password Protected</span><span class="tag">Training Material</span><span class="tag">Quiz Publishing</span></div>
+    <p>Add training material (presentations, meeting notes, scenarios), let the AI draft a quiz from it or write one yourself, then publish it to the Quiz Center.</p>
+    <div class="tags"><span class="tag">Admin Only</span><span class="tag">Training Material</span><span class="tag">AI Quizzes</span><span class="tag">Quiz Publishing</span></div>
   </div>
 
   <!-- Lock screen -->
@@ -18233,11 +18251,28 @@ document.addEventListener('DOMContentLoaded',function(){
     </div>
 
     <!-- 1. Add material -->
-    <div class="qb-card">
-      <div class="qb-card-title">1 · Add Training Material</div>
-      <div class="al aw" style="margin-bottom:14px"><span class="al-icon">⚠️</span><span><strong>No patient information.</strong> Remove patient names, DOBs, MRNs and any other PHI from presentations and meeting notes before adding them. This database is not set up to hold PHI.</span></div>
-      <div class="qb-grid">
-        <label class="qb-field"><span>Title *</span><input id="qb-m-title" type="text" maxlength="200" placeholder="e.g. Front Desk Huddle — Dec 2026"></label>
+    <div class="qb-card" id="qb-m-card">
+      <div class="qb-card-title" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+        <span id="qb-m-heading">1 · Add Training Material</span>
+        <button class="qb-btn qb-btn-gray" id="qb-m-cancel" style="display:none" onclick="qbResetMaterialForm()">✕ Cancel editing</button>
+      </div>
+      <div class="qb-steps">
+        <div class="qb-step" id="qb-step-1"><b>1</b><span>Upload files or paste text</span></div>
+        <div class="qb-step" id="qb-step-2"><b>2</b><span>Check the text &amp; details</span></div>
+        <div class="qb-step" id="qb-step-3"><b>3</b><span>Save — or save &amp; let the AI make a quiz</span></div>
+      </div>
+
+      <div id="qb-drop" class="qb-drop" tabindex="0" role="button" aria-label="Choose files to upload"
+           onclick="document.getElementById('qb-m-file').click()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}">
+        <div style="font-size:34px;line-height:1">📂</div>
+        <div style="font-weight:700;color:var(--primary);font-size:15px;margin-top:6px">Drag &amp; drop files here, or click to choose</div>
+        <div style="font-size:12.5px;color:var(--muted);margin-top:4px">PowerPoint (.pptx), PDF, Word (.docx) or text files · you can pick several at once · up to 50 MB each</div>
+      </div>
+      <input id="qb-m-file" type="file" multiple accept=".pptx,.pdf,.docx,.txt,.md,.csv" style="display:none" onchange="qbFilesChosen(this.files);this.value=''">
+      <div id="qb-m-files" class="qb-files"></div>
+
+      <div class="qb-grid" style="margin-top:14px">
+        <label class="qb-field"><span>Title *</span><input id="qb-m-title" type="text" maxlength="200" placeholder="e.g. Front Desk Huddle — Dec 2026" oninput="qbCheckMaterial()"></label>
         <label class="qb-field"><span>Type</span>
           <select id="qb-m-kind">
             <option value="presentation">Presentation</option>
@@ -18247,26 +18282,30 @@ document.addEventListener('DOMContentLoaded',function(){
         </label>
         <label class="qb-field"><span>Department</span><select id="qb-m-dept" class="qb-dept-select"></select></label>
       </div>
-      <label class="qb-field" style="margin-top:10px"><span>Upload a file (.pptx, .pdf, .docx, .txt, .md) — the text is extracted so you can review it below</span>
-        <input id="qb-m-file" type="file" accept=".pptx,.pdf,.docx,.txt,.md,.csv" onchange="qbFileChosen(this)">
+      <label class="qb-field" style="margin-top:10px">
+        <span style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
+          <span>Text * — what the quiz will be made from. Read it through and fix or remove anything wrong.</span>
+          <span id="qb-m-count" style="font-weight:500">0 characters</span>
+        </span>
+        <textarea id="qb-m-content" rows="12" placeholder="Files you upload appear here as text. You can also type or paste meeting notes, scenarios or policies directly." oninput="qbCheckMaterial()"></textarea>
       </label>
-      <div id="qb-m-filestatus" style="font-size:13px;color:var(--muted);min-height:18px;margin:6px 0"></div>
-      <label class="qb-field"><span>Content * — paste meeting notes, questions and scenarios here, or review/edit the extracted text</span>
-        <textarea id="qb-m-content" rows="12" placeholder="Paste text here, or upload a file above…" oninput="qbCount()"></textarea>
-      </label>
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;flex-wrap:wrap;gap:8px">
-        <span id="qb-m-count" style="font-size:12px;color:var(--muted)">0 characters</span>
-        <div style="display:flex;gap:8px">
-          <button class="qb-btn qb-btn-gray" onclick="qbResetMaterialForm()">Clear</button>
-          <button class="qb-btn" id="qb-m-save" onclick="qbSaveMaterial()">💾 Save Material</button>
-        </div>
+      <div id="qb-m-checks" class="qb-checks"></div>
+
+      <div style="display:flex;justify-content:flex-end;align-items:center;margin-top:10px;flex-wrap:wrap;gap:8px">
+        <button class="qb-btn qb-btn-gray" onclick="qbResetMaterialForm()">Clear</button>
+        <button class="qb-btn qb-btn-sec" id="qb-m-save" onclick="qbSaveMaterial(false)">💾 Save</button>
+        <button class="qb-btn" id="qb-m-save-ai" onclick="qbSaveMaterial(true)">🤖 Save &amp; make AI quiz</button>
       </div>
-      <div id="qb-m-msg" style="font-size:13px;min-height:18px;margin-top:6px"></div>
+      <div id="qb-m-msg" style="font-size:13px;min-height:18px;margin-top:6px;text-align:right"></div>
     </div>
 
     <!-- 2. Materials library -->
     <div class="qb-card">
       <div class="qb-card-title">2 · Training Material Library <span id="qb-m-total" class="qb-pill"></span></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+        <input id="qb-m-search" type="search" placeholder="🔍 Search by title or file name…" oninput="qbRenderMaterials()" style="flex:1;min-width:200px;padding:8px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:13.5px">
+        <select id="qb-m-filter-dept" onchange="qbRenderMaterials()" style="padding:8px 10px;border:1.5px solid var(--border);border-radius:8px;font-size:13.5px"><option value="">All departments</option></select>
+      </div>
       <div style="overflow-x:auto">
         <table class="qb-table">
           <thead><tr><th>Title</th><th>Type</th><th>Department</th><th>Size</th><th>Status</th><th>Quizzes</th><th>Added</th><th></th></tr></thead>
@@ -20178,7 +20217,7 @@ const QB_LIBS={
          worker:'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'}
 };
 const gqExtraTitles={};
-let qbPw='',qbMaterials=[],qbQuizzes=[],qbEditingId=null,qbFileName='';
+let qbPw='',qbMaterials=[],qbQuizzes=[],qbEditingId=null;
 
 function qbEsc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
 function qbDate(d){try{return new Date(d).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});}catch(e){return '';}}
@@ -20304,68 +20343,184 @@ function qbExtractPdf(buf){
   });
 }
 
-function qbFileChosen(input){
-  const file=input.files&&input.files[0];
-  if(!file)return;
-  const status=document.getElementById('qb-m-filestatus');
-  const ext=(file.name.split('.').pop()||'').toLowerCase();
-  if(file.size>50*1024*1024){status.textContent='That file is larger than 50 MB. Please split it or export it as PDF.';status.style.color='#dc2626';input.value='';return;}
-  status.style.color='var(--muted)';status.textContent='Reading '+file.name+'…';
-  let job;
-  if(ext==='pptx')job=file.arrayBuffer().then(qbExtractPptx);
-  else if(ext==='docx')job=file.arrayBuffer().then(qbExtractDocx);
-  else if(ext==='pdf')job=file.arrayBuffer().then(qbExtractPdf);
-  else if(ext==='txt'||ext==='md'||ext==='csv')job=file.text().then(function(t){return {text:t,info:'text file'};});
-  else if(ext==='ppt'||ext==='doc')job=Promise.reject(new Error('Old .'+ext+' files are not supported. Open it and “Save As” .'+ext+'x or PDF, then upload again.'));
-  else job=Promise.reject(new Error('Unsupported file type. Use .pptx, .pdf, .docx, .txt or .md.'));
-  job.then(function(r){
-    const text=(r.text||'').trim();
-    if(!text)throw new Error('No text could be found in this file (it may be images only).');
-    const ta=document.getElementById('qb-m-content');
-    ta.value=ta.value.trim()?ta.value.trim()+'\n\n'+text:text;
-    qbFileName=file.name;
-    const t=document.getElementById('qb-m-title');
-    if(!t.value.trim())t.value=file.name.replace(/\.[^.]+$/,'');
-    if(ext==='pptx'||ext==='pdf')document.getElementById('qb-m-kind').value='presentation';
-    status.style.color='#16a34a';status.textContent='✓ Extracted text from '+file.name+' ('+r.info+'). Review it below, remove anything sensitive, then save.';
-    qbCount();
-  }).catch(function(e){status.style.color='#dc2626';status.textContent=e.message;input.value='';});
+// ── Material upload: several files, drag & drop, checks before saving ──
+const QB_AI_READS=40000; // the AI reads about this many characters of a material (AI_MAX_INPUT_CHARS on the server)
+let qbMatFiles=[],qbMatEditId=null; // files read into the text box; id of the material being edited
+
+// Tidies text pulled out of a file: drops empty slides, trims spaces, keeps at most one blank line.
+function qbTidy(t){
+  return String(t||'').replace(/\r\n?/g,'\n')
+    .replace(/--- Slide \d+ ---\n\(no text\)\n*/g,'')
+    .replace(/[ \t]+\n/g,'\n').replace(/\n{3,}/g,'\n\n').trim();
 }
-function qbCount(){
-  const n=document.getElementById('qb-m-content').value.length;
-  document.getElementById('qb-m-count').textContent=n.toLocaleString()+' characters'+(n>1000000?' — too long (max 1,000,000)':'');
+function qbReadFile(file){
+  const ext=(file.name.split('.').pop()||'').toLowerCase();
+  if(file.size>50*1024*1024)return Promise.reject(new Error('Larger than 50 MB — split it or save it as PDF.'));
+  if(ext==='pptx')return file.arrayBuffer().then(qbExtractPptx);
+  if(ext==='docx')return file.arrayBuffer().then(qbExtractDocx);
+  if(ext==='pdf')return file.arrayBuffer().then(qbExtractPdf);
+  if(ext==='txt'||ext==='md'||ext==='csv')return file.text().then(function(t){return {text:t,info:'text file'};});
+  if(ext==='ppt'||ext==='doc')return Promise.reject(new Error('Old .'+ext+' format — open it and “Save As” .'+ext+'x or PDF.'));
+  return Promise.reject(new Error('Not supported — use PowerPoint, PDF, Word or a text file.'));
+}
+function qbRenderFiles(){
+  document.getElementById('qb-m-files').innerHTML=qbMatFiles.map(function(f){
+    const icon=/\.pptx$/i.test(f.name)?'📊':/\.pdf$/i.test(f.name)?'📕':/\.docx$/i.test(f.name)?'📘':'📄';
+    return '<div class="qb-file '+(f.state||'')+'"><span>'+icon+'</span><span class="nm" title="'+qbEsc(f.name)+'">'+qbEsc(f.name)+'</span><span class="st">'+qbEsc(f.msg)+'</span></div>';
+  }).join('');
+}
+// Reads the files one after another and adds their text to the text box.
+function qbFilesChosen(fileList){
+  const files=Array.from(fileList||[]);
+  if(!files.length)return;
+  const entries=files.map(function(f){const e={name:f.name,state:'',msg:'Reading…'};qbMatFiles.push(e);return {file:f,e:e};});
+  qbRenderFiles();
+  const ta=document.getElementById('qb-m-content');
+  return entries.reduce(function(p,x){
+    return p.then(function(){
+      return qbReadFile(x.file).then(function(r){
+        const text=qbTidy(r.text);
+        if(!text)throw new Error('No text found — the file may be pictures only.');
+        const several=qbMatFiles.filter(function(f){return f.state!=='err';}).length>1||ta.value.trim();
+        const block=several?'=== '+x.file.name+' ===\n'+text:text;
+        ta.value=ta.value.trim()?ta.value.trim()+'\n\n'+block:block;
+        x.e.state='ok';x.e.msg='✓ '+r.info+' · '+text.length.toLocaleString()+' characters';
+        const t=document.getElementById('qb-m-title');
+        if(!t.value.trim())t.value=x.file.name.replace(/\.[^.]+$/,'').replace(/[_]+/g,' ');
+        if(/\.(pptx|pdf)$/i.test(x.file.name))document.getElementById('qb-m-kind').value='presentation';
+      }).catch(function(err){x.e.state='err';x.e.msg='✗ '+err.message;})
+        .then(function(){qbRenderFiles();qbCheckMaterial();});
+    });
+  },Promise.resolve());
+}
+// Possible patient information (PHI). The manual's database is not meant to hold any.
+const QB_PHI_CHECKS=[
+  {label:'date of birth',re:/\b(DOB|D\.O\.B\.?|date of birth|birth ?date)\b/gi},
+  {label:'medical record / account number',re:/\b(MRN|medical record (no|number|#)|chart (no|number|#)|acct ?#|account (no|number|#))\b/gi},
+  {label:'Social Security number',re:/\b\d{3}-\d{2}-\d{4}\b/g},
+  {label:'patient name label',re:/\b(patient name|pt\.? name|patient:|pt:)/gi},
+  {label:'email address',re:/[\w.+-]+@[\w-]+\.[\w.]+/g}
+];
+function qbFindPhi(text){
+  const hits=[];
+  QB_PHI_CHECKS.forEach(function(c){
+    const m=text.match(c.re);
+    if(m)hits.push({label:c.label,count:m.length,sample:Array.from(new Set(m)).slice(0,3).join(', ')});
+  });
+  return hits;
+}
+// Live checks under the text box, and the step indicator at the top.
+function qbCheckMaterial(){
+  const text=document.getElementById('qb-m-content').value;
+  const n=text.trim().length,title=document.getElementById('qb-m-title').value.trim();
+  document.getElementById('qb-m-count').textContent=text.length.toLocaleString()+' characters';
+  const out=[];
+  if(n){
+    const phi=qbFindPhi(text);
+    if(phi.length)out.push('<div class="qb-check bad">⚠️ <strong>Possible patient information found</strong> — '+phi.map(function(h){return qbEsc(h.label)+' ('+h.count+'×, e.g. “'+qbEsc(h.sample)+'”)';}).join('; ')+'. Use Ctrl+F in the text box to find and remove it. Patient details must not be stored here.</div>');
+    else out.push('<div class="qb-check ok">✓ No obvious patient details found. Still skim it once before saving.</div>');
+    if(text.length>1000000)out.push('<div class="qb-check bad">✗ Too long to save (max 1,000,000 characters). Split it into parts.</div>');
+    else if(text.length>QB_AI_READS)out.push('<div class="qb-check warn">ℹ️ This is long. The AI reads about the first '+QB_AI_READS.toLocaleString()+' characters, so for a quiz that covers everything, save each part (e.g. each presentation) separately.</div>');
+    else if(n<300)out.push('<div class="qb-check warn">ℹ️ Very short text — an AI quiz needs enough content to ask good questions (a page or more works best).</div>');
+  }
+  document.getElementById('qb-m-checks').innerHTML=out.join('');
+  const s1=document.getElementById('qb-step-1'),s2=document.getElementById('qb-step-2'),s3=document.getElementById('qb-step-3');
+  s1.className='qb-step '+(n?'done':'on');
+  s2.className='qb-step '+(n?(title?'done':'on'):'');
+  s3.className='qb-step '+(n&&title?'on':'');
 }
 function qbResetMaterialForm(){
   ['qb-m-title','qb-m-content','qb-m-file'].forEach(function(id){document.getElementById(id).value='';});
   document.getElementById('qb-m-kind').value='presentation';
   document.getElementById('qb-m-dept').selectedIndex=0;
-  document.getElementById('qb-m-filestatus').textContent='';
-  qbFileName='';qbCount();
+  qbMatFiles=[];qbMatEditId=null;qbRenderFiles();
+  document.getElementById('qb-m-heading').textContent='1 · Add Training Material';
+  document.getElementById('qb-m-cancel').style.display='none';
+  document.getElementById('qb-m-card').classList.remove('qb-editing');
+  document.getElementById('qb-m-save-ai').style.display='';
+  qbMsg('qb-m-msg','');
+  qbCheckMaterial();
 }
-function qbSaveMaterial(){
+// Opens a saved material in the form above so its title, details or text can be corrected.
+function qbEditMaterial(id){
+  const form=document.getElementById('qb-m-content');
+  if(form.value.trim()&&qbMatEditId!==id&&!confirm('Replace what is in the Add Material form with this material?'))return;
+  qbApi('GET','/api/materials?id='+id).then(function(d){
+    const m=d.material;
+    qbResetMaterialForm();
+    qbMatEditId=m.id;
+    document.getElementById('qb-m-title').value=m.title;
+    document.getElementById('qb-m-kind').value=m.kind;
+    const ds=document.getElementById('qb-m-dept');
+    if(m.department&&!Array.from(ds.options).some(function(o){return o.value===m.department;}))ds.insertAdjacentHTML('beforeend','<option value="'+qbEsc(m.department)+'">'+qbEsc(m.department)+'</option>');
+    ds.value=m.department||QB_DEPARTMENTS[0];
+    form.value=m.content;
+    document.getElementById('qb-m-heading').textContent='✏️ Editing: '+m.title;
+    document.getElementById('qb-m-cancel').style.display='';
+    document.getElementById('qb-m-save-ai').style.display='none';
+    const card=document.getElementById('qb-m-card');card.classList.add('qb-editing');
+    qbCheckMaterial();
+    card.scrollIntoView({behavior:'smooth',block:'start'});
+  }).catch(function(e){alert(e.message);});
+}
+function qbSaveMaterial(withAi){
   const body={
     title:document.getElementById('qb-m-title').value.trim(),
     kind:document.getElementById('qb-m-kind').value,
     department:document.getElementById('qb-m-dept').value,
-    file_name:qbFileName,
     content:document.getElementById('qb-m-content').value
   };
-  if(!body.title){qbMsg('qb-m-msg','Please enter a title.');return;}
-  if(!body.content.trim()){qbMsg('qb-m-msg','Please paste text or upload a file.');return;}
-  const btn=document.getElementById('qb-m-save');btn.disabled=true;qbMsg('qb-m-msg','Saving…',true);
-  qbApi('POST','/api/materials',body).then(function(){
-    qbResetMaterialForm();qbMsg('qb-m-msg','✓ Material saved.',true);return qbLoad();
-  }).catch(function(e){qbMsg('qb-m-msg',e.message);}).then(function(){btn.disabled=false;});
+  if(!body.content.trim()){qbMsg('qb-m-msg','Please upload a file or paste some text first.');return;}
+  if(!body.title){qbMsg('qb-m-msg','Please give the material a title.');document.getElementById('qb-m-title').focus();return;}
+  const phi=qbFindPhi(body.content);
+  if(phi.length&&!confirm('This text may contain patient information ('+phi.map(function(h){return h.label;}).join(', ')+').\n\nPatient details must not be stored in the manual. Save anyway only if you have checked it is not real patient data.'))return;
+  const editing=qbMatEditId;
+  if(!editing){
+    const names=qbMatFiles.filter(function(f){return f.state==='ok';}).map(function(f){return f.name;});
+    body.file_name=names.join(', ').slice(0,255);
+  }
+  const btns=['qb-m-save','qb-m-save-ai'].map(function(id){return document.getElementById(id);});
+  btns.forEach(function(b){b.disabled=true;});
+  qbMsg('qb-m-msg','Saving…',true);
+  (editing?qbApi('PUT','/api/materials?id='+editing,body):qbApi('POST','/api/materials',body)).then(function(d){
+    const id=d.material.id;
+    qbResetMaterialForm();
+    qbMsg('qb-m-msg',editing?'✓ Changes saved.':'✓ Material saved'+(withAi?'.':' — find it in the library below, then use “🤖 AI quiz” or “Build quiz”.'),true);
+    return qbLoad().then(function(){
+      if(withAi&&!editing)qbAiQuiz(id);
+      const row=document.querySelector('#qb-m-tbody tr[data-id="'+id+'"]');
+      if(row){row.style.background='#ecfdf5';setTimeout(function(){row.style.background='';},4000);}
+    });
+  }).catch(function(e){qbMsg('qb-m-msg',e.message);}).then(function(){btns.forEach(function(b){b.disabled=false;});});
 }
+// Drag & drop onto the upload area.
+document.addEventListener('DOMContentLoaded',function(){
+  const drop=document.getElementById('qb-drop');
+  if(!drop)return;
+  ['dragenter','dragover'].forEach(function(t){drop.addEventListener(t,function(e){e.preventDefault();drop.classList.add('over');});});
+  ['dragleave','drop'].forEach(function(t){drop.addEventListener(t,function(e){e.preventDefault();drop.classList.remove('over');});});
+  drop.addEventListener('drop',function(e){qbFilesChosen(e.dataTransfer&&e.dataTransfer.files);});
+  qbCheckMaterial();
+});
 
 // ── Materials library ──
 function qbRenderMaterials(){
   const tb=document.getElementById('qb-m-tbody');
-  document.getElementById('qb-m-total').textContent=qbMaterials.length;
-  document.getElementById('qb-m-empty').style.display=qbMaterials.length?'none':'block';
-  tb.innerHTML=qbMaterials.map(function(m){
+  // department filter: the fixed list plus any department used by a material
+  const fd=document.getElementById('qb-m-filter-dept');
+  const depts=Array.from(new Set(QB_DEPARTMENTS.concat(qbMaterials.map(function(m){return m.department;}).filter(Boolean))));
+  if(fd.options.length!==depts.length+1){const cur=fd.value;fd.innerHTML='<option value="">All departments</option>'+depts.map(function(d){return '<option value="'+qbEsc(d)+'">'+qbEsc(d)+'</option>';}).join('');fd.value=cur;}
+  const term=(document.getElementById('qb-m-search').value||'').trim().toLowerCase(),dept=fd.value;
+  const shown=qbMaterials.filter(function(m){
+    return (!dept||m.department===dept)&&(!term||(m.title+' '+(m.file_name||'')).toLowerCase().indexOf(term)!==-1);
+  });
+  document.getElementById('qb-m-total').textContent=shown.length===qbMaterials.length?qbMaterials.length:shown.length+' of '+qbMaterials.length;
+  const empty=document.getElementById('qb-m-empty');
+  empty.style.display=shown.length?'none':'block';
+  empty.textContent=qbMaterials.length?'No material matches your search.':'No material yet. Upload a presentation or paste meeting notes above.';
+  tb.innerHTML=shown.map(function(m){
     const opts=Object.keys(QB_STATUS_LABELS).map(function(s){return '<option value="'+s+'"'+(m.status===s?' selected':'')+'>'+QB_STATUS_LABELS[s]+'</option>';}).join('');
-    return '<tr>'+
+    return '<tr data-id="'+m.id+'">'+
       '<td><strong>'+qbEsc(m.title)+'</strong>'+(m.file_name?'<div class="qb-sub">'+qbEsc(m.file_name)+'</div>':'')+'</td>'+
       '<td>'+qbEsc(QB_KIND_LABELS[m.kind]||m.kind)+'</td>'+
       '<td>'+qbEsc(m.department)+'</td>'+
@@ -20374,6 +20529,7 @@ function qbRenderMaterials(){
       '<td style="text-align:center">'+m.quiz_count+'</td>'+
       '<td>'+qbDate(m.created_at)+'</td>'+
       '<td class="qb-actions"><button class="qb-link" onclick="qbViewMaterial('+m.id+')">View</button>'+
+        '<button class="qb-link" onclick="qbEditMaterial('+m.id+')">Edit</button>'+
         '<button class="qb-link" onclick="qbQuizFromMaterial('+m.id+')">Build quiz</button>'+
         qbAiButton(m)+
         '<button class="qb-link qb-danger" onclick="qbDeleteMaterial('+m.id+')">Delete</button></td>'+
@@ -20395,7 +20551,7 @@ function qbSetMaterialStatus(id,status){
 function qbDeleteMaterial(id){
   const m=qbMaterials.find(function(x){return x.id==id;});
   if(!confirm('Delete the material “'+(m?m.title:id)+'”? Quizzes built from it are kept. This cannot be undone.'))return;
-  qbApi('DELETE','/api/materials?id='+id).then(qbLoad).catch(function(e){alert(e.message);});
+  qbApi('DELETE','/api/materials?id='+id).then(function(){if(String(qbMatEditId)===String(id))qbResetMaterialForm();return qbLoad();}).catch(function(e){alert(e.message);});
 }
 function qbQuizFromMaterial(id){
   const m=qbMaterials.find(function(x){return x.id==id;});
