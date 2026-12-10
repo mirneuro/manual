@@ -82,8 +82,13 @@ input:focus{border-color:#0ea5c8;background:#fff;box-shadow:0 0 0 4px rgba(14,16
 <script>
 (function(){
   var params=new URLSearchParams(location.search);
-  var next=params.get('next')||'/';
-  if(!/^\/(?!\/)/.test(next)||next.indexOf('/login.html')===0)next='/';
+  // Only ever go back to a page on this site: resolve the address and compare origins, so tricks like
+  // "/\evil.com" or "/%09/evil.com" (which browsers turn into //evil.com) can't send people elsewhere.
+  var next='/';
+  try{
+    var u=new URL(params.get('next')||'/',location.origin);
+    if(u.origin===location.origin&&u.pathname.indexOf('/login.html')!==0)next=u.pathname+u.search+u.hash;
+  }catch(e){next='/';}
   var forms={login:document.getElementById('f-login'),change:document.getElementById('f-change'),setup:document.getElementById('f-setup')};
   var msg=document.getElementById('msg'),sub=document.getElementById('subtitle');
   var tempPassword='';   // remembered from the sign-in form for the forced password change

@@ -6,11 +6,14 @@
 //   DELETE /api/quiz-results?id=5         delete one attempt               (admin)
 //   DELETE /api/quiz-results?all=true     delete all attempts              (admin)
 //
-// Admin = a signed-in admin account, or the x-admin-password header (ADMIN_PASSWORD).
+// Admin = a signed-in admin account (or the x-admin-password header when ALLOW_ADMIN_PASSWORD_HEADER=true).
+// Staff can only save and read their own results; they can never see others' results or delete anything.
 
 import { pool, getAuth, parseBody, cleanLine, withErrors } from './_lib.js';
 
-const COLUMNS = `r.id, r.name, r.quiz, r.correct, r.total, r.score, r.passed, r.created_at, r.user_id, u.username`;
+const PASS_PERCENT = 80; // every quiz in the manual requires 80% to pass
+
+const COLUMNS =`r.id, r.name, r.quiz, r.correct, r.total, r.score, r.passed, r.created_at, r.user_id, u.username`;
 
 export default function handler(req, res) {
   return withErrors(req, res, async () => {
@@ -32,7 +35,7 @@ export default function handler(req, res) {
         return res.status(400).json({ error: 'Invalid quiz result.' });
       }
       const score = Math.round((correct / total) * 100);
-      const passed = Boolean(body.passed);
+      const passed = score >= PASS_PERCENT; // decided here, never taken from the browser
       const { rows } = await pool.query(
         `INSERT INTO quiz_results (name, quiz, correct, total, score, passed, user_id)
          VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id, created_at`,

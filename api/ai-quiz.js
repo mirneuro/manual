@@ -30,7 +30,7 @@ import {
 } from './_lib.js';
 
 const MIN_COUNT = 3;
-const MAX_COUNT = 25;
+const MAX_COUNT = 40; // room for a bigger bank, so each attempt can draw a different set
 const MAX_ATTEMPTS = 2;
 const STALE_MINUTES = 20;     // a job "working" longer than this is given back (or failed)
 const IDLE_TTL = 1800;        // seconds the idle marker lives

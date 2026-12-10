@@ -7,6 +7,7 @@
 //   PUT    /api/quizzes?id=5       update / publish / unpublish   admin
 //   DELETE /api/quizzes?id=5       delete                         admin
 //
+// per_attempt: how many questions each attempt draws at random from the bank (0 = all, in random order).
 // Question format: { "q": "text", "opts": ["A", "B", "C", "D"], "ans": 0, "exp": "optional explanation" }
 // ("question", "options", "answer", "explanation" are accepted as aliases.)
 
@@ -14,8 +15,15 @@ import {
   pool, getRole, parseBody, parseId, cleanText, cleanLine, validateQuestions, withErrors, QUIZ_STATUSES,
 } from './_lib.js';
 
-const COLUMNS = `id, title, department, description, material_id, questions, status, source,
+const COLUMNS = `id, title, department, description, material_id, questions, status, source, per_attempt,
   jsonb_array_length(questions) AS question_count, created_at, updated_at`;
+
+// Questions drawn at random for each attempt: 0 = all. Returns null when the value is not allowed.
+function perAttempt(v) {
+  if (v === undefined || v === null || v === '') return 0;
+  const n = Number(v);
+  return Number.isInteger(n) && n >= 0 && n <= 1000 ? n : null;
+}
 
 function fkError(err) { return err && err.code === '23503'; }
 
@@ -29,7 +37,7 @@ export default function handler(req, res) {
     if (req.method === 'GET') {
       if (role === 'staff' || req.query?.view === 'center') { // the Quiz Center: published quizzes only
         const { rows } = await pool.query(
-          `SELECT id, title, department, description, questions FROM quizzes
+          `SELECT id, title, department, description, questions, per_attempt FROM quizzes
             WHERE status = 'published' AND jsonb_array_length(questions) > 0
             ORDER BY created_at ASC, id ASC`
         );
@@ -66,12 +74,14 @@ export default function handler(req, res) {
       if (materialId === null && body.material_id != null && body.material_id !== '') {
         return res.status(400).json({ error: 'Invalid material_id.' });
       }
+      const per = perAttempt(body.per_attempt);
+      if (per === null) return res.status(400).json({ error: 'Questions per attempt must be a whole number (0 = all).' });
       try {
         const { rows } = await pool.query(
-          `INSERT INTO quizzes (title, department, description, material_id, questions, status, source)
-           VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7) RETURNING ${COLUMNS}`,
+          `INSERT INTO quizzes (title, department, description, material_id, questions, status, source, per_attempt)
+           VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, $8) RETURNING ${COLUMNS}`,
           [title, cleanLine(body.department, 100), cleanText(body.description, 2000), materialId,
-            JSON.stringify(v.questions), status, role === 'api' ? 'ai' : 'admin']
+            JSON.stringify(v.questions), status, role === 'api' ? 'ai' : 'admin', per]
         );
         return res.status(201).json({ quiz: rows[0] });
       } catch (err) {
@@ -101,6 +111,11 @@ export default function handler(req, res) {
         const m = body.material_id === null || body.material_id === '' ? null : parseId(body.material_id);
         if (m === null && body.material_id !== null && body.material_id !== '') return res.status(400).json({ error: 'Invalid material_id.' });
         add('material_id = ?', m);
+      }
+      if (body.per_attempt !== undefined) {
+        const per = perAttempt(body.per_attempt);
+        if (per === null) return res.status(400).json({ error: 'Questions per attempt must be a whole number (0 = all).' });
+        add('per_attempt = ?', per);
       }
       let newQuestions = null;
       if (body.questions !== undefined) {
