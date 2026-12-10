@@ -106,7 +106,8 @@ function serveStatic(res, url) {
   if (rel === '/') rel = '/index.html';
   const file = path.resolve(ROOT, '.' + rel);
   const ext = path.extname(file).toLowerCase();
-  const inside = file.startsWith(ROOT + path.sep) && path.dirname(file) === ROOT;  // top-level files only
+  const dir = path.dirname(file);
+  const inside = file.startsWith(ROOT + path.sep) && (dir === ROOT || dir === path.join(ROOT, 'images')); // top level + images/
   if (!inside || !TYPES[ext] || path.basename(file).startsWith('.') || !fs.existsSync(file)) {
     res.statusCode = 404;
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');

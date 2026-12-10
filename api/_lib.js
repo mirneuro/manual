@@ -2,8 +2,8 @@
 //
 // Environment variables:
 //   DATABASE_URL    Neon Postgres connection string (added by the Vercel ↔ Neon integration)
-//   ADMIN_PASSWORD  master admin password: creates the first admin account, and still works as the
-//                   x-admin-password header for scripts
+//   ADMIN_PASSWORD  master admin password: creates the first admin account. As the x-admin-password header
+//                   it only works when ALLOW_ADMIN_PASSWORD_HEADER=true (off by default)
 //   QUIZ_API_KEY    optional key for the external AI system (sent as the x-api-key header);
 //                   it can read materials and submit quizzes as drafts, but never publish or delete
 //   SESSION_SECRET  optional key for signing login sessions (falls back to a key derived from DATABASE_URL)
@@ -202,7 +202,10 @@ export async function getSessionUser(req) {
  * A logged-in user whose password change is still pending only gets role 'pending'.
  */
 export async function getAuth(req) {
-  if (safeEqual(req.headers['x-admin-password'], process.env.ADMIN_PASSWORD)) return { role: 'admin', user: null };
+  // The master password as a header is a shared key with no per-person record and no attempt limit, so it is
+  // off unless ALLOW_ADMIN_PASSWORD_HEADER=true (e.g. for a one-off script). Admins sign in with their account.
+  if (process.env.ALLOW_ADMIN_PASSWORD_HEADER === 'true' &&
+      safeEqual(req.headers['x-admin-password'], process.env.ADMIN_PASSWORD)) return { role: 'admin', user: null };
   if (safeEqual(req.headers['x-api-key'], process.env.QUIZ_API_KEY)) return { role: 'api', user: null };
   const user = await getSessionUser(req);
   if (!user) return { role: null, user: null };
