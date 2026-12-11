@@ -214,6 +214,14 @@ table.fml-plans tr:hover td{background:#f7fafc;}
 .qb-check{padding:8px 12px;border-radius:8px;line-height:1.45;}
 .qb-check.ok{background:#f0fdf4;color:#166534;} .qb-check.warn{background:#fffbeb;color:#92400e;border:1px solid #fde68a;} .qb-check.bad{background:#fef2f2;color:#991b1b;border:1px solid #fecaca;}
 .qb-editing{box-shadow:0 0 0 3px #fde68a;}
+.qb-ai-count{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:var(--muted);}
+.qb-ai-count select{padding:7px 8px;border:1.5px solid var(--border);border-radius:7px;font-size:13px;}
+.qb-dialog{margin:auto;border:none;border-radius:14px;padding:22px;max-width:440px;width:calc(100% - 32px);box-shadow:0 20px 50px rgba(0,0,0,.25);}
+.qb-dialog::backdrop{background:rgba(15,23,42,.45);}
+.qb-chips{display:flex;flex-wrap:wrap;gap:6px;}
+.qb-chip{border:1.5px solid var(--border);background:#fff;border-radius:99px;padding:6px 14px;font-size:13.5px;font-weight:700;color:var(--primary);cursor:pointer;}
+.qb-chip:hover{border-color:var(--accent);}
+.qb-chip.on{background:var(--primary);border-color:var(--primary);color:#fff;}
 /* Admin-only tabs and overview cards: hidden until the sign-in check confirms an admin (body.is-admin). */
 body:not(.is-admin) .tb[onclick*="'results'"],body:not(.is-admin) .tb[onclick*="'quizbuilder'"],body:not(.is-admin) .tb[onclick*="'users'"],
 body:not(.is-admin) .ovc[onclick*="'results'"],body:not(.is-admin) .ovc[onclick*="'quizbuilder'"],body:not(.is-admin) .ovc[onclick*="'users'"]{display:none!important;}
@@ -18294,10 +18302,32 @@ document.addEventListener('DOMContentLoaded',function(){
       <div style="display:flex;justify-content:flex-end;align-items:center;margin-top:10px;flex-wrap:wrap;gap:8px">
         <button class="qb-btn qb-btn-gray" onclick="qbResetMaterialForm()">Clear</button>
         <button class="qb-btn qb-btn-sec" id="qb-m-save" onclick="qbSaveMaterial(false)">💾 Save</button>
+        <label id="qb-m-ai-wrap" class="qb-ai-count" title="How many multiple-choice questions the AI writes for this topic">
+          <span>MCQs to generate</span>
+          <select id="qb-m-ai-count" onchange="qbAiRememberCount(this.value)"></select>
+        </label>
         <button class="qb-btn" id="qb-m-save-ai" onclick="qbSaveMaterial(true)">🤖 Save &amp; make AI quiz</button>
       </div>
       <div id="qb-m-msg" style="font-size:13px;min-height:18px;margin-top:6px;text-align:right"></div>
     </div>
+
+    <!-- AI quiz: how many questions to generate -->
+    <dialog id="qb-ai-dialog" class="qb-dialog" aria-labelledby="qb-ai-d-title">
+      <form method="dialog" onsubmit="return qbAiDialogStart(event)">
+        <div id="qb-ai-d-title" style="font-size:17px;font-weight:700;color:var(--primary);margin-bottom:4px">🤖 Make an AI quiz</div>
+        <div id="qb-ai-d-material" style="font-size:13px;color:var(--muted);margin-bottom:14px"></div>
+        <div style="font-size:13px;font-weight:600;color:var(--text);margin-bottom:8px">How many MCQs should the AI generate?</div>
+        <div id="qb-ai-d-chips" class="qb-chips"></div>
+        <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;color:var(--muted)">
+          Or type a number (3–40): <input id="qb-ai-d-count" type="number" min="3" max="40" step="1" required style="width:80px;padding:6px 8px;border:1.5px solid var(--border);border-radius:7px;font-size:14px" oninput="qbAiDialogSync()">
+        </label>
+        <div id="qb-ai-d-hint" style="font-size:12.5px;color:var(--muted);margin-top:12px;line-height:1.5"></div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px">
+          <button type="button" class="qb-btn qb-btn-gray" onclick="document.getElementById('qb-ai-dialog').close()">Cancel</button>
+          <button type="submit" class="qb-btn">🤖 Generate</button>
+        </div>
+      </form>
+    </dialog>
 
     <!-- 2. Materials library -->
     <div class="qb-card">
@@ -20438,6 +20468,7 @@ function qbResetMaterialForm(){
   document.getElementById('qb-m-cancel').style.display='none';
   document.getElementById('qb-m-card').classList.remove('qb-editing');
   document.getElementById('qb-m-save-ai').style.display='';
+  document.getElementById('qb-m-ai-wrap').style.display='';
   qbMsg('qb-m-msg','');
   qbCheckMaterial();
 }
@@ -20458,6 +20489,7 @@ function qbEditMaterial(id){
     document.getElementById('qb-m-heading').textContent='✏️ Editing: '+m.title;
     document.getElementById('qb-m-cancel').style.display='';
     document.getElementById('qb-m-save-ai').style.display='none';
+    document.getElementById('qb-m-ai-wrap').style.display='none';
     const card=document.getElementById('qb-m-card');card.classList.add('qb-editing');
     qbCheckMaterial();
     card.scrollIntoView({behavior:'smooth',block:'start'});
@@ -20487,7 +20519,7 @@ function qbSaveMaterial(withAi){
     qbResetMaterialForm();
     qbMsg('qb-m-msg',editing?'✓ Changes saved.':'✓ Material saved'+(withAi?'.':' — find it in the library below, then use “🤖 AI quiz” or “Build quiz”.'),true);
     return qbLoad().then(function(){
-      if(withAi&&!editing)qbAiQuiz(id);
+      if(withAi&&!editing)qbAiQuiz(id,Number(document.getElementById('qb-m-ai-count').value)||qbAiDefaultCount());
       const row=document.querySelector('#qb-m-tbody tr[data-id="'+id+'"]');
       if(row){row.style.background='#ecfdf5';setTimeout(function(){row.style.background='';},4000);}
     });
@@ -20607,7 +20639,7 @@ function qbAiPoll(){
     }
   }).then(qbAiSchedule,qbAiSchedule);
 }
-function qbAiQuiz(id){
+function qbAiQuiz(id,count){
   const m=qbMaterials.find(function(x){return x.id==id;});
   const name=m?m.title:id;
   const active=qbAiJobs[String(id)];
@@ -20617,14 +20649,63 @@ function qbAiQuiz(id){
       .catch(function(e){alert(e.message);qbAiLoadJobs();});
     return;
   }
-  const answer=prompt('Make an AI quiz from “'+name+'”.\n\nHow many questions? (3–40)\n\nTip: make a bigger bank (e.g. 30) and set “Questions per attempt” (e.g. 15) in the quiz, so every person gets a different set.\n\nThe AI on the office Mac mini writes it; this usually takes a few minutes. You can keep working. The quiz is saved as a Draft so you can check every answer before publishing.','30');
-  if(answer===null)return;
-  const count=parseInt(answer,10);
-  if(!(count>=3&&count<=40)){alert('Please enter a number from 3 to 40.');return;}
+  if(count===undefined){qbAiDialogOpen(id,name);return;} // ask how many questions first
+  count=Number(count);
+  if(!(Number.isInteger(count)&&count>=QB_AI_MIN&&count<=QB_AI_MAX)){alert('Please choose a number from '+QB_AI_MIN+' to '+QB_AI_MAX+'.');return;}
+  qbAiRememberCount(count);
   qbApi('POST','/api/ai-quiz',{material_id:id,count:count}).then(function(d){
     qbAiJobs[String(id)]=d.job;qbRenderMaterials();qbAiSchedule();
   }).catch(function(e){alert(e.message);});
 }
+
+// ── How many MCQs the AI generates per topic (material) ──
+const QB_AI_MIN=3,QB_AI_MAX=40,QB_AI_CHOICES=[5,10,15,20,25,30,40];
+function qbAiDefaultCount(){
+  const n=Number(localStorage.getItem('qbAiCount'));
+  return Number.isInteger(n)&&n>=QB_AI_MIN&&n<=QB_AI_MAX?n:20;
+}
+// Remembers the last choice on this computer, and keeps the upload form's dropdown in step.
+function qbAiRememberCount(n){
+  n=Number(n);if(!(n>=QB_AI_MIN&&n<=QB_AI_MAX))return;
+  try{localStorage.setItem('qbAiCount',String(n));}catch(e){}
+  qbAiFillSelect();
+}
+function qbAiFillSelect(){
+  const sel=document.getElementById('qb-m-ai-count');if(!sel)return;
+  const cur=qbAiDefaultCount(),list=QB_AI_CHOICES.indexOf(cur)===-1?QB_AI_CHOICES.concat(cur).sort(function(a,b){return a-b;}):QB_AI_CHOICES;
+  sel.innerHTML=list.map(function(n){return '<option value="'+n+'">'+n+' MCQs</option>';}).join('');
+  sel.value=String(cur);
+}
+let qbAiDialogMaterial=null;
+function qbAiDialogOpen(id,name){
+  const dlg=document.getElementById('qb-ai-dialog');
+  qbAiDialogMaterial=id;
+  document.getElementById('qb-ai-d-material').textContent='From: '+name;
+  document.getElementById('qb-ai-d-chips').innerHTML=QB_AI_CHOICES.map(function(n){
+    return '<button type="button" class="qb-chip" data-n="'+n+'" onclick="document.getElementById(\'qb-ai-d-count\').value='+n+';qbAiDialogSync()">'+n+'</button>';
+  }).join('');
+  document.getElementById('qb-ai-d-count').value=qbAiDefaultCount();
+  qbAiDialogSync();
+  if(typeof dlg.showModal==='function')dlg.showModal();else dlg.setAttribute('open','');
+}
+function qbAiDialogSync(){
+  const n=Number(document.getElementById('qb-ai-d-count').value);
+  document.querySelectorAll('#qb-ai-d-chips .qb-chip').forEach(function(c){c.classList.toggle('on',Number(c.dataset.n)===n);});
+  const per=Math.max(1,Math.round(n/2));
+  document.getElementById('qb-ai-d-hint').innerHTML=n>=QB_AI_MIN&&n<=QB_AI_MAX
+    ?'⏱ Usually takes a few minutes on the office Mac mini — you can keep working. The quiz is saved as a <strong>Draft</strong> so you can check every answer before publishing.'+
+     (n>=10?'<br>💡 Tip: set “Questions per attempt” to about '+per+' in the quiz, so each person gets a different set from these '+n+'.':'')
+    :'<span style="color:#dc2626">Please choose a number from '+QB_AI_MIN+' to '+QB_AI_MAX+'.</span>';
+}
+function qbAiDialogStart(e){
+  if(e)e.preventDefault();
+  const n=Number(document.getElementById('qb-ai-d-count').value);
+  if(!(Number.isInteger(n)&&n>=QB_AI_MIN&&n<=QB_AI_MAX)){qbAiDialogSync();return false;}
+  document.getElementById('qb-ai-dialog').close();
+  qbAiQuiz(qbAiDialogMaterial,n);
+  return false;
+}
+document.addEventListener('DOMContentLoaded',qbAiFillSelect);
 
 // ── Quizzes list ──
 function qbRenderQuizzes(){
