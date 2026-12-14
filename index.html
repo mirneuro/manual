@@ -235,21 +235,46 @@ body.is-admin .tb[onclick*="'myresults'"],body.is-admin .ovc[onclick*="'myresult
 .qb-chip{border:1.5px solid var(--border);background:#fff;border-radius:99px;padding:6px 14px;font-size:13.5px;font-weight:700;color:var(--primary);cursor:pointer;}
 .qb-chip:hover{border-color:var(--accent);}
 .qb-chip.on{background:var(--primary);border-color:var(--primary);color:#fff;}
+/* ── Easier navigation ── */
+.beta-short{display:none;}
+.tab-nav{position:sticky;top:var(--beta-h,38px);z-index:900;box-shadow:0 2px 8px rgba(0,0,0,.12);}
+.panel-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:-4px 0 14px;}
+.panel-tools button{background:#fff;border:1.5px solid var(--border);border-radius:99px;padding:6px 14px;font-size:13px;font-weight:600;color:var(--primary);cursor:pointer;}
+.panel-tools button:hover{border-color:var(--accent);background:#f0f9ff;}
+.panel-tools .pt-count{font-size:12.5px;color:var(--muted);margin-left:auto;}
+#to-top{position:fixed;right:18px;bottom:18px;z-index:950;width:46px;height:46px;border-radius:50%;border:none;background:var(--primary);color:#fff;font-size:20px;
+  box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer;opacity:0;pointer-events:none;transition:opacity .2s;}
+#to-top.show{opacity:.9;pointer-events:auto;}
+#to-top:hover{opacity:1;}
+.search-hint{font-size:11px;opacity:.6;margin-top:4px;}
+#clr{white-space:nowrap;}
+@media(max-width:700px){
+  .beta-short{display:inline;}.beta-long{display:none;}
+  #beta-bar{padding:6px 10px!important;font-size:12px!important;}
+  header{padding:14px 16px;}
+  header h1{font-size:1.15rem;}
+  header p,.search-hint{display:none;}
+  .search-wrap,#si{width:100%;}
+  .tb{padding:11px 12px;}
+  .panel-tools .pt-count{display:none;}
+}
 /* Admin-only tabs and overview cards: hidden until the sign-in check confirms an admin (body.is-admin). */
 body:not(.is-admin) .tb[onclick*="'results'"],body:not(.is-admin) .tb[onclick*="'quizbuilder'"],body:not(.is-admin) .tb[onclick*="'users'"],
 body:not(.is-admin) .ovc[onclick*="'results'"],body:not(.is-admin) .ovc[onclick*="'quizbuilder'"],body:not(.is-admin) .ovc[onclick*="'users'"]{display:none!important;}
 </style>
 </head>
 <body>
-<div style="background:#92400e;color:#fef3c7;text-align:center;padding:9px 16px;font-size:13px;font-weight:600;letter-spacing:.2px;position:sticky;top:0;z-index:9999;display:flex;align-items:center;justify-content:center;gap:10px">
+<div id="beta-bar" style="background:#92400e;color:#fef3c7;text-align:center;padding:9px 16px;font-size:13px;font-weight:600;letter-spacing:.2px;position:sticky;top:0;z-index:9999;display:flex;align-items:center;justify-content:center;gap:10px">
   <span style="background:#fef3c7;color:#92400e;border-radius:4px;padding:2px 8px;font-size:11px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;flex-shrink:0">β BETA</span>
-  <span>This manual is a <strong>Beta Version</strong> — content is actively being developed and may contain errors, omissions, or outdated information. Do not use as a substitute for official policy or clinical judgment. Report any issues to your supervisor.</span>
+  <span class="beta-short">Beta version — check official policy; report issues to your supervisor.</span>
+  <span class="beta-long">This manual is a <strong>Beta Version</strong> — content is actively being developed and may contain errors, omissions, or outdated information. Do not use as a substitute for official policy or clinical judgment. Report any issues to your supervisor.</span>
 </div>
 <header>
   <div><h1>🧠 Mir Neurology & Spine Center</h1><p>Comprehensive Segment-Wise Staff Training & Operations Manual</p></div>
   <div class="search-wrap">
     <input id="si" type="text" placeholder="🔍  Search manual…" oninput="doSearch(this.value)">
     <button id="clr" onclick="clearS()">✕ Clear</button>
+    <div class="search-hint">Tip: press <strong>/</strong> to search from anywhere</div>
   </div>
 </header>
 <nav class="tab-nav">
@@ -21274,6 +21299,62 @@ window.sw=function(id,btn){
   }
   if(id==='myresults')myResultsLoad();
 };
+
+// ── Easier navigation: open at the top, Back button + links work, Expand/Collapse all, back-to-top ──
+function navTabBtn(id){return Array.from(document.querySelectorAll('.tb')).find(function(b){return (b.getAttribute('onclick')||'').indexOf("'"+id+"'")!==-1;});}
+function navTabAllowed(id){const b=navTabBtn(id);return !!b&&getComputedStyle(b).display!=='none'&&!!document.getElementById('panel-'+id);}
+let navFromHistory=false;
+const _navSw=window.sw;
+window.sw=function(id,btn){
+  _navSw(id,btn);
+  window.scrollTo(0,0);
+  if(btn&&btn.scrollIntoView)btn.scrollIntoView({block:'nearest',inline:'center'});
+  if(!navFromHistory){const h='#'+id;if(location.hash!==h)history.pushState({tab:id},'',id==='ov'?location.pathname+location.search:h);}
+};
+function navOpenFromHash(){
+  const id=(location.hash||'#ov').slice(1);
+  if(!navTabAllowed(id))return false;
+  const b=navTabBtn(id);if(b.classList.contains('active'))return true;
+  navFromHistory=true;try{b.click();}finally{navFromHistory=false;}
+  return true;
+}
+window.addEventListener('popstate',navOpenFromHash);
+function navSetBetaH(){const b=document.getElementById('beta-bar');if(b)document.documentElement.style.setProperty('--beta-h',b.offsetHeight+'px');}
+function panelToggleAll(panel,open){
+  panel.querySelectorAll('.acc > .ah').forEach(function(h){
+    if(h.closest('[id^="gq-"],[id^="hq-"],[id^="sbar-q"]'))return; // leave running quizzes alone
+    if(h.classList.contains('open')!==open)tog(h);
+  });
+}
+function navAddPanelTools(){
+  document.querySelectorAll('.tab-panel').forEach(function(p){
+    if(p.id==='panel-ov'||p.querySelector(':scope > .panel-tools'))return;
+    const n=p.querySelectorAll('.acc > .ah').length;
+    if(n<4)return;
+    const bar=document.createElement('div');bar.className='panel-tools';
+    bar.innerHTML='<button type="button" data-act="ov">← Overview</button><button type="button" data-act="open">⊕ Expand all</button><button type="button" data-act="close">⊖ Collapse all</button><span class="pt-count">'+n+' sections</span>';
+    bar.addEventListener('click',function(e){
+      const a=e.target.getAttribute('data-act');
+      if(a==='ov')swId('ov');else if(a==='open')panelToggleAll(p,true);else if(a==='close')panelToggleAll(p,false);
+    });
+    const hdr=p.querySelector(':scope > .dept-hdr');
+    if(hdr)hdr.insertAdjacentElement('afterend',bar);else p.insertAdjacentElement('afterbegin',bar);
+  });
+}
+document.addEventListener('keydown',function(e){
+  const t=e.target,typing=t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.tagName==='SELECT'||t.isContentEditable);
+  if(e.key==='/'&&!typing&&!e.ctrlKey&&!e.metaKey){e.preventDefault();const s=document.getElementById('si');s.focus();s.select();}
+  else if(e.key==='Escape'&&t&&t.id==='si'){clearS();t.blur();}
+});
+window.addEventListener('scroll',function(){const b=document.getElementById('to-top');if(b)b.classList.toggle('show',window.scrollY>600);},{passive:true});
+window.addEventListener('resize',navSetBetaH);
+document.addEventListener('DOMContentLoaded',function(){
+  navSetBetaH();
+  navAddPanelTools();
+  document.body.insertAdjacentHTML('beforeend','<button id="to-top" type="button" title="Back to top" aria-label="Back to top" onclick="window.scrollTo({top:0,behavior:\'smooth\'})">↑</button>');
+  // Open the tab in the link (e.g. #billing). Admin tabs appear only after the sign-in check, so try again then.
+  if(location.hash&&!navOpenFromHash())setTimeout(navOpenFromHash,1500);
+});
 
 document.addEventListener('DOMContentLoaded',function(){
   fmlRenderDrugs();
