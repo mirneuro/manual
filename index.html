@@ -215,6 +215,7 @@ table.fml-plans tr:hover td{background:#f7fafc;}
 .qb-check.ok{background:#f0fdf4;color:#166534;} .qb-check.warn{background:#fffbeb;color:#92400e;border:1px solid #fde68a;} .qb-check.bad{background:#fef2f2;color:#991b1b;border:1px solid #fecaca;}
 .qb-editing{box-shadow:0 0 0 3px #fde68a;}
 /* Quiz Builder quizzes inside their department's dropdown */
+.gq-ai-note{font-size:13px;color:#7c3aed;font-weight:600;margin:4px 0 10px;}
 .dbq-dept-extra{margin-top:22px;padding-top:16px;border-top:2px dashed var(--border);}
 .dbq-dept-title{font-size:13px;font-weight:800;color:var(--primary);text-transform:uppercase;letter-spacing:.05em;margin-bottom:10px;}
 /* Admins don't take quizzes: no "My Quiz Results" for them */
@@ -19524,7 +19525,24 @@ const gqState={};
 // Names the built-in department quizzes are saved under (the results page lists them too).
 const GQ_TITLES={fdq:'Front Desk Operations',maq:'Medical Assistant Procedures',scq:'Scheduling & Patient Flow',rfq:'Referrals & Records Management',lbq:'Labs & Imaging Procedures',qiq:'Quality Improvement Principles',ifq:'Infusion Therapy Procedures',blq:'Medical Billing & Coding',paq:'Prior Authorization Workflows',cmq:'Care Management Programs',cgq:'Cognitive Assessment Procedures'};
 // The full question bank of each quiz, and how many questions an attempt draws (0 = all).
-const gqBank={},gqPerAttempt={};
+const gqBank={},gqPerAttempt={},gqAiBank={};
+// Built-in department quiz + its Quiz Builder (AI) questions: each attempt gets as many questions as the
+// built-in quiz has (20). New questions come first: if there are at least 20 of them the attempt is all new
+// questions, and people get different, rotating sets (person 1 gets questions 1-20, person 2 gets 21-40, ...,
+// and each retake moves on to the next set), so every new question gets used. With fewer than 20 new ones,
+// all of them are used and the rest is filled at random from the built-in questions.
+function gqSeeded(arr,seed){const a=arr.slice();let s=seed>>>0||1;for(let i=a.length-1;i>0;i--){s=(Math.imul(s,1664525)+1013904223)>>>0;const j=s%(i+1);const t=a[i];a[i]=a[j];a[j]=t;}return a;}
+function gqHash(str){let x=2166136261;for(let i=0;i<str.length;i++){x^=str.charCodeAt(i);x=Math.imul(x,16777619);}return x>>>0;}
+function gqPickWithAi(pfx){
+  const base=gqBank[pfx],ai=gqAiBank[pfx],size=gqPerAttempt[pfx]||base.length;
+  if(ai.length<size)return ai.concat(qzShuffle(base.slice()).slice(0,size-ai.length));
+  const uid=Number(AUTH_USER&&AUTH_USER.id)||0,key='gqTries:'+pfx+':'+uid;
+  const tries=Number(localStorage.getItem(key))||0;try{localStorage.setItem(key,String(tries+1));}catch(e){}
+  const order=gqSeeded(ai,gqHash(ai.map(function(q){return q.q;}).join('|'))); // same order for everyone
+  const sets=Math.ceil(ai.length/size),start=((uid+tries)%sets)*size;
+  const pick=[];for(let i=0;i<size;i++)pick.push(order[(start+i)%order.length]);
+  return pick;
+}
 Object.keys(gqData).forEach(function(p){gqBank[p]=gqData[p];});
 
 function gqInit(pfx){if(!gqState[pfx])gqState[pfx]={current:0,correct:0,picked:null,done:false};}
@@ -19533,7 +19551,7 @@ function gqStart(pfx){
   gqInit(pfx);
   const name=(document.getElementById('gq-'+pfx+'-name')||{}).value||'';
   if(!name.trim()){alert('Please enter your name to begin.');return;}
-  gqData[pfx]=qzPrepare(gqBank[pfx]||gqData[pfx],gqPerAttempt[pfx]||0);
+  gqData[pfx]=gqAiBank[pfx]&&gqAiBank[pfx].length?qzPrepare(gqPickWithAi(pfx),0):qzPrepare(gqBank[pfx]||gqData[pfx],gqPerAttempt[pfx]||0);
   gqState[pfx]={current:0,correct:0,picked:null,done:false,name:name.trim()};
   document.getElementById('gq-'+pfx+'-start').style.display='none';
   document.getElementById('gq-'+pfx+'-quiz').style.display='block';
@@ -20958,21 +20976,24 @@ function dbqLoad(){
     });
     if(Object.keys(busy).length)return;
     list.forEach(function(q){const p='dbq'+q.id;gqData[p]=gqBank[p]=q.questions;gqPerAttempt[p]=q.per_attempt||0;gqExtraTitles[p]=q.title;});
-    // Each quiz goes into its department's dropdown: inside the built-in department quiz when there is one,
-    // otherwise in a dropdown of its own for that department.
-    document.querySelectorAll('.dbq-dept-extra,.dbq-more-badge').forEach(function(el){el.remove();});
+    // Departments with a built-in quiz: the Quiz Builder questions are added to that quiz's question pool
+    // (no separate quiz). Other departments get a dropdown of their own.
+    document.querySelectorAll('.dbq-dept-extra,.dbq-more-badge,.gq-ai-note').forEach(function(el){el.remove();});
+    Object.keys(gqAiBank).forEach(function(p){delete gqAiBank[p];});
     const byDept={};
     list.forEach(function(q){const d=q.department||'General / All Staff';(byDept[d]=byDept[d]||[]).push(q);});
     let own='';
     Object.keys(byDept).forEach(function(dept){
-      const qs=byDept[dept],blocks=qs.map(function(q){return dbqBlock('dbq'+q.id,q);}).join('');
-      const start=DBQ_DEPT_QUIZ[dept]&&document.getElementById('gq-'+DBQ_DEPT_QUIZ[dept]+'-start');
-      const acc=start&&start.closest('.acc');
-      if(acc){
-        acc.querySelector(':scope > .ab').insertAdjacentHTML('beforeend',
-          '<div class="dbq-dept-extra"><div class="dbq-dept-title">➕ More '+qbEsc(dept)+' quiz'+(qs.length===1?'':'zes')+'</div>'+blocks+'</div>');
-        acc.querySelector(':scope > .ah .at').insertAdjacentHTML('beforeend',' <span class="badge bi dbq-more-badge">+'+qs.length+' new</span>');
+      const qs=byDept[dept],pfx=DBQ_DEPT_QUIZ[dept];
+      const start=pfx&&document.getElementById('gq-'+pfx+'-start');
+      if(start){
+        gqAiBank[pfx]=[].concat.apply([],qs.map(function(q){return q.questions||[];}));
+        const n=gqAiBank[pfx].length;
+        start.closest('.acc').querySelector(':scope > .ah .at').insertAdjacentHTML('beforeend',' <span class="badge bi dbq-more-badge">+'+n+' new questions</span>');
+        const btn=start.querySelector('button');
+        if(btn)btn.insertAdjacentHTML('beforebegin','<div class="gq-ai-note">✨ Includes '+n+' new question'+(n===1?'':'s')+' · every attempt gets a different mix</div>');
       }else{
+        const blocks=qs.map(function(q){return dbqBlock('dbq'+q.id,q);}).join('');
         own+='<div class="acc"><div class="ah" onclick="tog(this)"><div class="at"><div class="si ig">🎓</div>'+qbEsc(dept)+' Quiz'+(qs.length===1?'':'zes')+
           ' <span class="badge bi">'+qs.length+' quiz'+(qs.length===1?'':'zes')+'</span></div><span class="chev">▼</span></div><div class="ab"><div class="dbq-dept-extra" style="border:none;margin:0;padding:0">'+blocks+'</div></div></div>';
       }
