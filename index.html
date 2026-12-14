@@ -279,8 +279,44 @@ body:not(.is-admin) button[onclick^="hqRetake"],body:not(.is-admin) button[oncli
   header h1{font-size:1.15rem;}
   header p,.search-hint{display:none;}
   .search-wrap,#si{width:100%;}
+  header{gap:10px;padding:10px 14px;}
+  header .brand{min-width:0;}
+  header h1{font-size:1.05rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .search-wrap{flex-basis:100%;}
   .tb{padding:11px 12px;}
   .panel-tools .pt-count{display:none;}
+}
+/* ── Layout: fixed header + left sidebar menu ── */
+:root{--side-w:250px;}
+header{position:sticky;top:var(--beta-h,38px);z-index:960;padding:12px 26px;}
+header .brand{flex:1;min-width:200px;}
+#nav-menu{display:none;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);color:#fff;font-size:20px;line-height:1;
+  width:42px;height:42px;border-radius:9px;cursor:pointer;flex-shrink:0;}
+#nav-menu:hover{background:rgba(255,255,255,.22);}
+.tab-nav{position:fixed;top:calc(var(--beta-h,38px) + var(--head-h,80px));left:0;bottom:0;width:var(--side-w);z-index:940;
+  flex-direction:column;gap:1px;padding:10px 10px 24px;overflow-x:hidden;overflow-y:auto;background:#0f2f52;box-shadow:2px 0 10px rgba(0,0,0,.12);
+  scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.25) transparent;}
+.tab-nav::-webkit-scrollbar{width:6px;height:auto;}
+.nav-sec{font-size:10.5px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:rgba(255,255,255,.45);padding:14px 12px 6px;}
+.nav-sec:first-child{padding-top:4px;}
+.tab-nav .tb{width:100%;text-align:left;justify-content:flex-start;white-space:normal;line-height:1.3;padding:9px 12px;border-radius:8px;
+  border-bottom:none;border-left:3px solid transparent;font-size:13.5px;flex-shrink:0;}
+.tab-nav .tb:hover{background:rgba(255,255,255,.08);color:#fff;}
+.tab-nav .tb.active{background:rgba(255,255,255,.14);color:#fff;font-weight:700;border-left-color:var(--accent);border-bottom:none;}
+body:not(.is-admin) .nav-sec.admin-sec{display:none;}
+#nav-scrim{display:none;}
+#side-nav #auth-bar{color:#fff;padding:6px 10px 14px;margin-bottom:4px;border-bottom:1px solid rgba(255,255,255,.14);}
+.content{max-width:none;margin:0;padding:26px 32px 70px calc(var(--side-w) + 32px);}
+.content > *{max-width:1120px;margin-left:auto;margin-right:auto;}
+html{scroll-padding-top:calc(var(--beta-h,38px) + var(--head-h,80px) + 12px);}
+body.exam-active .tab-nav,body.exam-active #nav-scrim{display:none!important;}
+@media print{.tab-nav,#nav-menu,#nav-scrim{display:none!important;}.content{padding-left:20px;}header{position:static;}}
+@media(max-width:900px){
+  #nav-menu{display:inline-flex;align-items:center;justify-content:center;}
+  .tab-nav{transform:translateX(-105%);transition:transform .22s ease;width:min(290px,84vw);z-index:980;}
+  body.nav-open .tab-nav{transform:none;}
+  body.nav-open #nav-scrim{display:block;position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:970;}
+  .content{padding:20px 14px 70px;}
 }
 /* Admin-only tabs and overview cards: hidden until the sign-in check confirms an admin (body.is-admin). */
 body:not(.is-admin) .tb[onclick*="'results'"],body:not(.is-admin) .tb[onclick*="'quizbuilder'"],body:not(.is-admin) .tb[onclick*="'users'"],
@@ -294,17 +330,20 @@ body:not(.is-admin) .ovc[onclick*="'results'"],body:not(.is-admin) .ovc[onclick*
   <span class="beta-long">This manual is a <strong>Beta Version</strong> — content is actively being developed and may contain errors, omissions, or outdated information. Do not use as a substitute for official policy or clinical judgment. Report any issues to your supervisor.</span>
 </div>
 <header>
-  <div><h1>🧠 Mir Neurology & Spine Center</h1><p>Comprehensive Segment-Wise Staff Training & Operations Manual</p></div>
+  <button id="nav-menu" type="button" aria-label="Open menu" aria-controls="side-nav" onclick="navDrawer()">☰</button>
+  <div class="brand"><h1>🧠 Mir Neurology & Spine Center</h1><p>Comprehensive Segment-Wise Staff Training & Operations Manual</p></div>
   <div class="search-wrap">
     <input id="si" type="text" placeholder="🔍  Search manual…" oninput="doSearch(this.value)">
     <button id="clr" onclick="clearS()">✕ Clear</button>
     <div class="search-hint">Tip: press <strong>/</strong> to search from anywhere</div>
   </div>
 </header>
-<nav class="tab-nav">
+<nav class="tab-nav" id="side-nav" aria-label="Manual sections">
+  <div class="nav-sec">General</div>
   <button class="tb active" onclick="sw('ov',this)">🏠 Overview</button>
   <button class="tb" onclick="sw('about',this)">🏛️ About Us</button>
-  <button class="tb" onclick="sw('sbar',this)" style="background:rgba(41,181,216,0.25);font-weight:700;">📢 SBAR</button>
+  <button class="tb" onclick="sw('sbar',this)">📢 SBAR</button>
+  <div class="nav-sec">Departments</div>
   <button class="tb" onclick="sw('fd',this)">🗂 Front Desk</button>
   <button class="tb" onclick="sw('ma',this)">🩺 Medical Assistants</button>
   <button class="tb" onclick="sw('sc',this)">📅 Schedulers</button>
@@ -320,6 +359,7 @@ body:not(.is-admin) .ovc[onclick*="'results'"],body:not(.is-admin) .ovc[onclick*
   <button class="tb" onclick="sw('pa',this)">📝 Prior Authorization</button>
   <button class="tb" onclick="sw('cm',this)">🫀 Care Management</button>
   <button class="tb" onclick="sw('cog',this)">🧠 Cognitive Assessment</button>
+  <div class="nav-sec">Resources &amp; Tools</div>
   <button class="tb" onclick="sw('map',this)">💊 Medication Assistance</button>
   <button class="tb" onclick="sw('rx',this)">💊 Pharmacy Contacts</button>
   <button class="tb" onclick="sw('fml',this)">🔍 Formulary &amp; PA Tool</button>
@@ -329,12 +369,15 @@ body:not(.is-admin) .ovc[onclick*="'results'"],body:not(.is-admin) .ovc[onclick*
   <button class="tb" onclick="sw('support',this)">🛠️ Support Contacts</button>
   <button class="tb" onclick="sw('cala',this)">🤲 Cala Health</button>
   <button class="tb" onclick="sw('mco',this)">🏥 MD MCO Care</button>
+  <div class="nav-sec">Quizzes</div>
   <button class="tb" onclick="sw('quiz',this)">🎓 Quiz Center</button>
   <button class="tb" onclick="sw('myresults',this)">📈 My Quiz Results</button>
+  <div class="nav-sec admin-sec">Admin</div>
   <button class="tb" onclick="sw('results',this)">📊 Quiz Results</button>
   <button class="tb" onclick="sw('quizbuilder',this)">🛠️ Quiz Builder</button>
   <button class="tb" onclick="sw('users',this)">👥 Users</button>
 </nav>
+<div id="nav-scrim" onclick="navDrawer(false)"></div>
 <div class="content">
   <div id="sb"></div>
   <div id="nr" class="nr"><div class="ni">🔍</div>No results found. Try different keywords.</div>
@@ -348,7 +391,7 @@ body:not(.is-admin) .ovc[onclick*="'results'"],body:not(.is-admin) .ovc[onclick*
   </div>
   <div class="ovgrid">
     <div class="ovc" onclick="swId('about')"><div class="oi">🏛️</div><div class="ot">About Us</div><div class="os">Our Practice · Providers · Locations</div></div>
-    <div class="ovc" onclick="swId('sbar')" style="border:2px solid #29b5d8;"><div class="oi">📢</div><div class="ot" style="color:#0d1e3d">SBAR</div><div class="os">Clinical Communication · Phone Calls · Escalation</div></div>
+    <div class="ovc" onclick="swId('sbar')"><div class="oi">📢</div><div class="ot" style="color:#0d1e3d">SBAR</div><div class="os">Clinical Communication · Phone Calls · Escalation</div></div>
     <div class="ovc" onclick="swId('fd')"><div class="oi">🗂</div><div class="ot">Front Desk</div><div class="os">Scheduling · Intake · Insurance</div></div>
     <div class="ovc" onclick="swId('ma')"><div class="oi">🩺</div><div class="ot">Medical Assistants</div><div class="os">Chart Prep · Meds · EMG</div></div>
     <div class="ovc" onclick="swId('sc')"><div class="oi">📅</div><div class="ot">Schedulers</div><div class="os">Procedures · MVA · Timing</div></div>
@@ -374,10 +417,10 @@ body:not(.is-admin) .ovc[onclick*="'results'"],body:not(.is-admin) .ovc[onclick*
     <div class="ovc" onclick="swId('mco')"><div class="oi">🏥</div><div class="ot">MD MCO Care Mgmt</div><div class="os">Case Manager · REM Program · HealthChoice MCOs</div></div>
     <div class="ovc" onclick="swId('b12')"><div class="oi">💉</div><div class="ot">B-12 Administration</div><div class="os">Injection Technique · Sites · Safety · Disposal</div></div>
     <div class="ovc" onclick="swId('quiz')"><div class="oi">🎓</div><div class="ot">Quiz Center</div><div class="os">Knowledge Assessments · All Departments</div></div>
-    <div class="ovc" onclick="swId('myresults')" style="border:2px solid #0284c7;"><div class="oi">📈</div><div class="ot" style="color:#0d1e3d">My Quiz Results</div><div class="os">Your Scores · Passed &amp; Pending · Attempt History</div></div>
-    <div class="ovc" onclick="swId('results')" style="border:2px solid #7c3aed;"><div class="oi">📊</div><div class="ot" style="color:#0d1e3d">Quiz Results</div><div class="os">Admin · All Staff Results</div></div>
-    <div class="ovc" onclick="swId('quizbuilder')" style="border:2px solid #0ea5c8;"><div class="oi">🛠️</div><div class="ot" style="color:#0d1e3d">Quiz Builder</div><div class="os">Admin · Add Training Material · Publish Quizzes</div></div>
-    <div class="ovc" onclick="swId('users')" style="border:2px solid #16a34a;"><div class="oi">👥</div><div class="ot" style="color:#0d1e3d">Users</div><div class="os">Admin · Staff Accounts · Password Resets</div></div>
+    <div class="ovc" onclick="swId('myresults')"><div class="oi">📈</div><div class="ot" style="color:#0d1e3d">My Quiz Results</div><div class="os">Your Scores · Passed &amp; Pending · Attempt History</div></div>
+    <div class="ovc" onclick="swId('results')"><div class="oi">📊</div><div class="ot" style="color:#0d1e3d">Quiz Results</div><div class="os">Admin · All Staff Results</div></div>
+    <div class="ovc" onclick="swId('quizbuilder')"><div class="oi">🛠️</div><div class="ot" style="color:#0d1e3d">Quiz Builder</div><div class="os">Admin · Add Training Material · Publish Quizzes</div></div>
+    <div class="ovc" onclick="swId('users')"><div class="oi">👥</div><div class="ot" style="color:#0d1e3d">Users</div><div class="os">Admin · Staff Accounts · Password Resets</div></div>
   </div>
   <!-- SECTION 1 BANNER -->
   <div style="background:linear-gradient(135deg,#1a4a7a,#0f3460);color:#fff;border-radius:14px;padding:22px 26px;margin-bottom:20px;box-shadow:0 4px 16px rgba(0,0,0,.15)">
@@ -21256,7 +21299,30 @@ function navOpenFromHash(){
   return true;
 }
 window.addEventListener('popstate',navOpenFromHash);
-function navSetBetaH(){const b=document.getElementById('beta-bar');if(b)document.documentElement.style.setProperty('--beta-h',b.offsetHeight+'px');}
+function navSetBetaH(){
+  navPlaceAuth();
+  const b=document.getElementById('beta-bar'),hd=document.querySelector('body > header'),r=document.documentElement.style;
+  if(b)r.setProperty('--beta-h',b.offsetHeight+'px');
+  if(hd)r.setProperty('--head-h',hd.offsetHeight+'px');
+}
+// Small screens: the name / Change password / Sign out go to the top of the slide-in menu, so the fixed header stays short.
+function navPlaceAuth(){
+  const a=document.getElementById('auth-bar'),nav=document.getElementById('side-nav'),hd=document.querySelector('body > header');
+  if(!a||!nav||!hd)return;
+  const small=window.matchMedia('(max-width:900px)').matches;
+  if(small&&a.parentNode!==nav)nav.insertBefore(a,nav.firstChild);
+  else if(!small&&a.parentNode!==hd)hd.appendChild(a);
+}
+// Small screens: the menu slides in from the left (☰), and closes when a section is picked.
+function navDrawer(open){
+  const on=open===undefined?!document.body.classList.contains('nav-open'):!!open;
+  document.body.classList.toggle('nav-open',on);
+  const m=document.getElementById('nav-menu');if(m)m.setAttribute('aria-expanded',on?'true':'false');
+}
+document.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('#side-nav .tb'))navDrawer(false);});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&document.body.classList.contains('nav-open'))navDrawer(false);});
+// keep the selected section visible in the sidebar
+function navRevealActive(){const a=document.querySelector('#side-nav .tb.active');if(a&&a.scrollIntoView)a.scrollIntoView({block:'nearest'});}
 function panelToggleAll(panel,open){
   panel.querySelectorAll('.acc > .ah').forEach(function(h){
     if(h.closest('[id^="gq-"],[id^="hq-"],[id^="sbar-q"]'))return; // leave running quizzes alone
@@ -21285,6 +21351,7 @@ document.addEventListener('keydown',function(e){
 });
 window.addEventListener('scroll',function(){const b=document.getElementById('to-top');if(b)b.classList.toggle('show',window.scrollY>600);},{passive:true});
 window.addEventListener('resize',navSetBetaH);
+if(window.ResizeObserver)document.addEventListener('DOMContentLoaded',function(){const hd=document.querySelector('body > header');if(hd)new ResizeObserver(navSetBetaH).observe(hd);});
 document.addEventListener('DOMContentLoaded',function(){
   navSetBetaH();
   navAddPanelTools();
@@ -21292,6 +21359,7 @@ document.addEventListener('DOMContentLoaded',function(){
   document.body.insertAdjacentHTML('beforeend','<button id="to-top" type="button" title="Back to top" aria-label="Back to top" onclick="window.scrollTo({top:0,behavior:\'smooth\'})">↑</button>');
   // Open the tab in the link (e.g. #billing). Admin tabs appear only after the sign-in check, so try again then.
   if(location.hash&&!navOpenFromHash())setTimeout(navOpenFromHash,1500);
+  setTimeout(navRevealActive,1700);
 });
 
 document.addEventListener('DOMContentLoaded',function(){
