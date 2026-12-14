@@ -214,6 +214,13 @@ table.fml-plans tr:hover td{background:#f7fafc;}
 .qb-check{padding:8px 12px;border-radius:8px;line-height:1.45;}
 .qb-check.ok{background:#f0fdf4;color:#166534;} .qb-check.warn{background:#fffbeb;color:#92400e;border:1px solid #fde68a;} .qb-check.bad{background:#fef2f2;color:#991b1b;border:1px solid #fecaca;}
 .qb-editing{box-shadow:0 0 0 3px #fde68a;}
+/* My Quiz Results */
+.mr-who{font-size:13px;color:var(--muted);margin-bottom:10px;}
+.mr-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px;}
+.mr-stat{background:#fff;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,.06);padding:16px;text-align:center;}
+.mr-stat .v{font-size:26px;font-weight:800;line-height:1.1;}
+.mr-stat .l{font-size:12px;color:var(--muted);font-weight:600;margin-top:4px;text-transform:uppercase;letter-spacing:.04em;}
+.mr-none{background:#f1f5f9;color:#64748b;}
 .qb-ai-count{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:var(--muted);}
 .qb-ai-count select{padding:7px 8px;border:1.5px solid var(--border);border-radius:7px;font-size:13px;}
 .qb-dialog{margin:auto;border:none;border-radius:14px;padding:22px;max-width:440px;width:calc(100% - 32px);box-shadow:0 20px 50px rgba(0,0,0,.25);}
@@ -268,6 +275,7 @@ body:not(.is-admin) .ovc[onclick*="'results'"],body:not(.is-admin) .ovc[onclick*
   <button class="tb" onclick="sw('cala',this)">🤲 Cala Health</button>
   <button class="tb" onclick="sw('mco',this)">🏥 MD MCO Care</button>
   <button class="tb" onclick="sw('quiz',this)">🎓 Quiz Center</button>
+  <button class="tb" onclick="sw('myresults',this)">📈 My Quiz Results</button>
   <button class="tb" onclick="sw('results',this)">📊 Quiz Results</button>
   <button class="tb" onclick="sw('quizbuilder',this)">🛠️ Quiz Builder</button>
   <button class="tb" onclick="sw('users',this)">👥 Users</button>
@@ -311,7 +319,8 @@ body:not(.is-admin) .ovc[onclick*="'results'"],body:not(.is-admin) .ovc[onclick*
     <div class="ovc" onclick="swId('mco')"><div class="oi">🏥</div><div class="ot">MD MCO Care Mgmt</div><div class="os">Case Manager · REM Program · HealthChoice MCOs</div></div>
     <div class="ovc" onclick="swId('b12')"><div class="oi">💉</div><div class="ot">B-12 Administration</div><div class="os">Injection Technique · Sites · Safety · Disposal</div></div>
     <div class="ovc" onclick="swId('quiz')"><div class="oi">🎓</div><div class="ot">Quiz Center</div><div class="os">Knowledge Assessments · All Departments</div></div>
-    <div class="ovc" onclick="swId('results')" style="border:2px solid #7c3aed;"><div class="oi">📊</div><div class="ot" style="color:#0d1e3d">Quiz Results</div><div class="os">Admin · Password Protected · All Staff</div></div>
+    <div class="ovc" onclick="swId('myresults')" style="border:2px solid #0284c7;"><div class="oi">📈</div><div class="ot" style="color:#0d1e3d">My Quiz Results</div><div class="os">Your Scores · Passed &amp; Pending · Attempt History</div></div>
+    <div class="ovc" onclick="swId('results')" style="border:2px solid #7c3aed;"><div class="oi">📊</div><div class="ot" style="color:#0d1e3d">Quiz Results</div><div class="os">Admin · All Staff Results</div></div>
     <div class="ovc" onclick="swId('quizbuilder')" style="border:2px solid #0ea5c8;"><div class="oi">🛠️</div><div class="ot" style="color:#0d1e3d">Quiz Builder</div><div class="os">Admin · Add Training Material · Publish Quizzes</div></div>
     <div class="ovc" onclick="swId('users')" style="border:2px solid #16a34a;"><div class="oi">👥</div><div class="ot" style="color:#0d1e3d">Users</div><div class="os">Admin · Staff Accounts · Password Resets</div></div>
   </div>
@@ -17809,7 +17818,7 @@ document.addEventListener('DOMContentLoaded',function(){
     <div class="tags"><span class="tag">Front Desk</span><span class="tag">Medical Assistants</span><span class="tag">Schedulers</span><span class="tag">Referrals</span><span class="tag">Labs &amp; Imaging</span><span class="tag">Quality Improvement</span><span class="tag">Infusions</span><span class="tag">Billing</span><span class="tag">Prior Authorization</span><span class="tag">Care Management</span><span class="tag">Cognitive Assessment</span></div>
   </div>
 
-  <div class="acc" id="my-results"></div>
+  <div class="al ai" style="margin-bottom:14px;cursor:pointer" onclick="swId('myresults')"><span class="al-icon">📈</span><span>Your scores are saved automatically. See them any time in <strong style="text-decoration:underline">My Quiz Results</strong>.</span></div>
 
   <!-- Front Desk QUIZ -->
   <div class="acc">
@@ -18133,6 +18142,16 @@ document.addEventListener('DOMContentLoaded',function(){
   <div id="dbq-list"></div>
 
 </div><!-- end panel-quiz -->
+
+<!-- ===== MY QUIZ RESULTS (each signed-in person sees only their own; read-only) ===== -->
+<div id="panel-myresults" class="tab-panel">
+  <div class="dept-hdr">
+    <h2>📈 My Quiz Results</h2>
+    <p>Your own quiz scores, saved automatically when you finish a quiz. Only you and the practice admins can see them. Results cannot be edited or deleted.</p>
+    <div class="tags"><span class="tag">Personal</span><span class="tag">Read Only</span><span class="tag">80% to Pass</span></div>
+  </div>
+  <div id="mr-body"><div style="padding:40px;text-align:center;color:var(--muted)">Loading your results…</div></div>
+</div><!-- end panel-myresults -->
 
 <!-- ===== QUIZ RESULTS ===== -->
 <div id="panel-results" class="tab-panel">
@@ -19497,6 +19516,8 @@ const gqData={
 };
 
 const gqState={};
+// Names the built-in department quizzes are saved under (the results page lists them too).
+const GQ_TITLES={fdq:'Front Desk Operations',maq:'Medical Assistant Procedures',scq:'Scheduling & Patient Flow',rfq:'Referrals & Records Management',lbq:'Labs & Imaging Procedures',qiq:'Quality Improvement Principles',ifq:'Infusion Therapy Procedures',blq:'Medical Billing & Coding',paq:'Prior Authorization Workflows',cmq:'Care Management Programs',cgq:'Cognitive Assessment Procedures'};
 // The full question bank of each quiz, and how many questions an attempt draws (0 = all).
 const gqBank={},gqPerAttempt={};
 Object.keys(gqData).forEach(function(p){gqBank[p]=gqData[p];});
@@ -19561,8 +19582,7 @@ function gqFinish(pfx){
     (pass?'<p style="color:var(--muted);font-size:14px">Your certificate is ready below.</p>':
     '<p style="color:var(--muted);font-size:14px">Review the material and try again.</p>'+
     '<button class="btn" onclick="gqRetry(\''+pfx+'\')">Retake Quiz</button>');
-  const gqTitles={fdq:'Front Desk Operations',maq:'Medical Assistant Procedures',scq:'Scheduling & Patient Flow',rfq:'Referrals & Records Management',lbq:'Labs & Imaging Procedures',qiq:'Quality Improvement Principles',ifq:'Infusion Therapy Procedures',blq:'Medical Billing & Coding',paq:'Prior Authorization Workflows',cmq:'Care Management Programs',cgq:'Cognitive Assessment Procedures'};
-  saveQuizResult(s.name,gqTitles[pfx]||gqExtraTitles[pfx]||pfx,s.correct,d.length,pass);
+  saveQuizResult(s.name,GQ_TITLES[pfx]||gqExtraTitles[pfx]||pfx,s.correct,d.length,pass);
   if(pass)setTimeout(()=>gqDrawCert(pfx,s.name,score),200);
 }
 
@@ -21129,27 +21149,70 @@ function usDelete(id){
 }
 
 // ── My Results (every signed-in user) ──
+// ── My Quiz Results tab: the signed-in person's own results, read only (no edit/delete anywhere) ──
+// Every quiz a person can take, and where to find it.
+function mrAllQuizzes(){
+  const list=[{title:'HIPAA & Privacy',tab:'hipaa'},{title:'SBAR Clinical Communication',tab:'sbar'}];
+  Object.keys(GQ_TITLES).forEach(function(p){list.push({title:GQ_TITLES[p],tab:'quiz'});});
+  Object.keys(gqExtraTitles).forEach(function(p){list.push({title:gqExtraTitles[p],tab:'quiz'});});
+  return list;
+}
+function mrTime(d){try{return new Date(d).toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});}catch(e){return '';}}
 function myResultsLoad(){
-  const box=document.getElementById('my-results');
+  const box=document.getElementById('mr-body');
   if(!box||!AUTH_USER)return;
-  fetch('/api/quiz-results?mine=true',{credentials:'same-origin'}).then(function(r){return r.ok?r.json():{results:[]};}).then(function(d){
-    const rows=d.results||[];
-    const best={};
-    rows.forEach(function(r){if(!best[r.quiz]||r.score>best[r.quiz].score)best[r.quiz]=r;});
-    const quizzes=Object.keys(best).sort();
+  fetch('/api/quiz-results?mine=true',{credentials:'same-origin'}).then(function(r){
+    if(!r.ok)throw new Error('Could not load your results right now. Please try again in a moment.');
+    return r.json();
+  }).then(function(d){
+    const rows=d.results||[]; // newest first
+    const byQuiz={};
+    rows.forEach(function(r){
+      const q=byQuiz[r.quiz]||(byQuiz[r.quiz]={best:null,last:null,n:0});
+      q.n++;if(!q.last)q.last=r;
+      if(!q.best||r.score>q.best.score)q.best=r;
+    });
+    const quizzes=mrAllQuizzes();
+    Object.keys(byQuiz).forEach(function(t){if(!quizzes.some(function(q){return q.title===t;}))quizzes.push({title:t,tab:null});});
+    const passed=quizzes.filter(function(q){return byQuiz[q.title]&&byQuiz[q.title].best.passed;});
+    const taken=Object.keys(byQuiz);
+    const avg=taken.length?Math.round(taken.reduce(function(s,t){return s+byQuiz[t].best.score;},0)/taken.length):0;
+    // not passed first (to do), then passed; alphabetical inside each group
+    quizzes.sort(function(a,b){
+      const pa=passed.indexOf(a)!==-1,pb=passed.indexOf(b)!==-1;
+      return pa===pb?a.title.localeCompare(b.title):(pa?1:-1);
+    });
+    const stat=function(v,l,c){return '<div class="mr-stat"><div class="v" style="color:'+c+'">'+v+'</div><div class="l">'+l+'</div></div>';};
     box.innerHTML=
-      '<div class="ah" onclick="tog(this)"><div class="at"><div class="si ib">📈</div>My Quiz Results <span class="badge bi">'+quizzes.filter(function(q){return best[q].passed;}).length+' passed</span></div><span class="chev">▼</span></div>'+
-      '<div class="ab">'+(rows.length?
-        '<p style="font-size:13px;color:var(--muted);margin-bottom:10px">Best score per quiz · '+rows.length+' attempt'+(rows.length===1?'':'s')+' in total</p>'+
-        '<table class="qb-table"><thead><tr><th>Quiz</th><th>Best score</th><th>Status</th><th>Attempts</th><th>Last attempt</th></tr></thead><tbody>'+
+      '<div class="mr-who">👤 <strong>'+qbEsc(AUTH_USER.full_name)+'</strong> · showing your results only</div>'+
+      '<div class="mr-stats">'+
+        stat(passed.length+' / '+quizzes.length,'Quizzes passed','#16a34a')+
+        stat(rows.length,'Total attempts','var(--primary)')+
+        stat(taken.length?avg+'%':'—','Average best score',avg>=80?'#16a34a':'#d97706')+
+        stat(rows.length?qbDate(rows[0].created_at):'—','Last attempt','var(--primary)')+
+      '</div>'+
+      '<div class="qb-card"><div class="qb-card-title">Your quizzes</div><div style="overflow-x:auto"><table class="qb-table">'+
+        '<thead><tr><th>Quiz</th><th>Status</th><th>Best score</th><th>Attempts</th><th>Last attempt</th><th></th></tr></thead><tbody>'+
         quizzes.map(function(q){
-          const b=best[q],n=rows.filter(function(r){return r.quiz===q;}).length,last=rows.find(function(r){return r.quiz===q;});
-          return '<tr><td>'+qbEsc(q)+'</td><td><strong style="color:'+(b.passed?'#16a34a':'#dc2626')+'">'+b.score+'%</strong> <span class="qb-sub">('+b.correct+'/'+b.total+')</span></td>'+
-            '<td><span class="qb-status '+(b.passed?'qb-pub':'qb-draft')+'">'+(b.passed?'Passed':'Not passed yet')+'</span></td><td style="text-align:center">'+n+'</td><td>'+qbDate(last.created_at)+'</td></tr>';
-        }).join('')+'</tbody></table>'
-        :'<p style="font-size:14px;color:var(--muted)">You haven’t completed any quizzes yet. Pick one below to get started.</p>')+
+          const s=byQuiz[q.title];
+          const status=!s?'<span class="qb-status mr-none">Not started</span>':s.best.passed?'<span class="qb-status qb-pub">✓ Passed</span>':'<span class="qb-status qb-draft">Not passed yet</span>';
+          const go=q.tab&&!(s&&s.best.passed)?'<button class="qb-link" onclick="swId(\''+q.tab+'\')">'+(s?'Retake':'Take quiz')+' →</button>':'';
+          return '<tr><td><strong>'+qbEsc(q.title)+'</strong></td><td>'+status+'</td>'+
+            '<td>'+(s?'<strong style="color:'+(s.best.passed?'#16a34a':'#dc2626')+'">'+s.best.score+'%</strong> <span class="qb-sub">('+s.best.correct+'/'+s.best.total+')</span>':'—')+'</td>'+
+            '<td style="text-align:center">'+(s?s.n:0)+'</td><td>'+(s?qbDate(s.last.created_at):'—')+'</td><td>'+go+'</td></tr>';
+        }).join('')+
+      '</tbody></table></div></div>'+
+      '<div class="qb-card"><div class="qb-card-title">Attempt history <span class="qb-pill">'+rows.length+'</span></div>'+
+        (rows.length?'<div style="overflow-x:auto;max-height:420px;overflow-y:auto"><table class="qb-table">'+
+          '<thead><tr><th>Date</th><th>Quiz</th><th>Score</th><th>Result</th></tr></thead><tbody>'+
+          rows.map(function(r){
+            return '<tr><td style="white-space:nowrap">'+qbEsc(mrTime(r.created_at))+'</td><td>'+qbEsc(r.quiz)+'</td>'+
+              '<td><strong>'+r.score+'%</strong> <span class="qb-sub">('+r.correct+'/'+r.total+')</span></td>'+
+              '<td>'+(r.passed?'<span class="qb-status qb-pub">Passed</span>':'<span class="qb-status qb-draft">Not passed</span>')+'</td></tr>';
+          }).join('')+'</tbody></table></div>'
+        :'<p style="font-size:14px;color:var(--muted)">You haven’t completed any quizzes yet. Open the <a href="#" onclick="swId(\'quiz\');return false">Quiz Center</a> to get started.</p>')+
       '</div>';
-  }).catch(function(){});
+  }).catch(function(e){box.innerHTML='<div class="qb-check bad" style="margin:20px 0">'+qbEsc(e.message)+'</div>';});
 }
 
 // ── RE-LOCK when switching away from the results tab ─────────────────────────
@@ -21162,7 +21225,7 @@ window.sw=function(id,btn){
     if(id==='quizbuilder'&&qbPw!==QB_SESSION)qbOpenSession();
     if(id==='users')usLoad();
   }
-  if(id==='quiz')myResultsLoad();
+  if(id==='myresults')myResultsLoad();
 };
 
 document.addEventListener('DOMContentLoaded',function(){
@@ -21190,7 +21253,7 @@ function printWCForm(){
 
 // ── Emergency Disclaimer — auto-insert into all clinical tab panels ──────────
 (function(){
-  const EXCLUDE = ['panel-ov','panel-about','panel-fml','panel-dir','panel-support','panel-portal','panel-cala','panel-mco','panel-quizbuilder','panel-users'];
+  const EXCLUDE = ['panel-ov','panel-about','panel-fml','panel-dir','panel-support','panel-portal','panel-cala','panel-mco','panel-quizbuilder','panel-users','panel-myresults'];
   const DISCLAIMER = `
   <div style="display:flex;align-items:flex-start;gap:14px;background:#fff1f2;border:2px solid #dc2626;border-radius:10px;padding:14px 18px;margin-bottom:20px;">
     <div style="font-size:28px;line-height:1;flex-shrink:0;">🚨</div>
