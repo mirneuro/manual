@@ -1,19 +1,19 @@
 // Quiz results API — stores staff quiz attempts in Postgres (Neon via Vercel).
 //
-//   POST   /api/quiz-results              save one attempt for the signed-in user
+//   POST   /api/quiz-results              add a result by hand                   (admin)
+//          (quiz results are saved by api/exam.js, which runs and grades the quiz on the server)
 //   GET    /api/quiz-results              list all attempts                (admin)
 //   GET    /api/quiz-results?mine=true    the signed-in user's own attempts (any signed-in user)
 //   DELETE /api/quiz-results?id=5         delete one attempt               (admin)
 //   DELETE /api/quiz-results?all=true     delete all attempts              (admin)
 //
 // Admin = a signed-in admin account (or the x-admin-password header when ALLOW_ADMIN_PASSWORD_HEADER=true).
-// Staff can only save and read their own results; they can never see others' results or delete anything.
-// Each person gets MAX_ATTEMPTS attempt(s) per quiz; an admin can allow another by deleting the result.
+// Staff can only read their own results; they can't add, change or delete any (no made-up scores).
+// Deleting a result also deletes its quiz attempt, so the person can take that quiz again.
 
-import { pool, getAuth, parseBody, cleanLine, withErrors } from './_lib.js';
+import { pool, getAuth, parseBody, cleanLine, withErrors, audit } from './_lib.js';
 
 const PASS_PERCENT = 80; // every quiz in the manual requires 80% to pass
-const MAX_ATTEMPTS = 1;  // attempts per person per quiz
 
 const COLUMNS =`r.id, r.name, r.quiz, r.correct, r.total, r.score, r.passed, r.created_at, r.user_id, r.left_count, r.ended_early, r.end_reason, u.username`;
 
@@ -25,6 +25,7 @@ export default function handler(req, res) {
     const q = req.query || {};
 
     if (req.method === 'POST') {
+      if (role !== 'admin') return res.status(403).json({ error: 'Quiz results are saved automatically when you finish a quiz.' });
       const body = parseBody(req);
       if (!body) return res.status(400).json({ error: 'Invalid JSON body.' });
       // Signed-in users are always recorded under their own account name.
@@ -41,13 +42,6 @@ export default function handler(req, res) {
       // Why the person was warned, or why the attempt was ended (e.g. left the quiz screen).
       const endReason = cleanLine(body.end_reason, 200) || null;
       const endedEarly = body.ended_early === true;
-      if (user && role !== 'admin') {
-        const { rows: used } = await pool.query(
-          'SELECT COUNT(*)::int AS n FROM quiz_results WHERE user_id = $1 AND quiz = $2', [user.id, quiz]);
-        if (used[0].n >= MAX_ATTEMPTS) {
-          return res.status(409).json({ error: 'You have already taken this quiz. Please contact your supervisor.', attempts: used[0].n });
-        }
-      }
       const score = Math.round((correct / total) * 100);
       const passed = score >= PASS_PERCENT; // decided here, never taken from the browser
       const { rows } = await pool.query(
@@ -80,13 +74,21 @@ export default function handler(req, res) {
       if (q.id !== undefined) {
         const id = Number(q.id);
         if (!Number.isSafeInteger(id) || id < 1) return res.status(400).json({ error: 'Invalid id.' });
-        const { rowCount } = await pool.query('DELETE FROM quiz_results WHERE id = $1', [id]);
+        const { rows: gone } = await pool.query('DELETE FROM quiz_results WHERE id = $1 RETURNING name, quiz, score, user_id, attempt_id', [id]);
+        const rowCount = gone.length;
         if (!rowCount) return res.status(404).json({ error: 'Result not found (it may already be deleted).' });
+        const r = gone[0];
+        // the person can take the quiz again: remove their attempt (by link, or for older results by quiz title)
+        if (r.attempt_id) await pool.query('DELETE FROM exam_attempts WHERE id = $1', [r.attempt_id]);
+        else if (r.user_id) await pool.query('DELETE FROM exam_attempts WHERE user_id = $1 AND quiz_title = $2', [r.user_id, r.quiz]);
+        await audit(user, 'result.delete', `${r.name} — ${r.quiz} (${r.score}%)`);
         return res.status(200).json({ ok: true, deleted: rowCount });
       }
       // Deleting everything must be asked for explicitly, so a request with a missing id can't wipe the table.
       if (q.all !== 'true') return res.status(400).json({ error: 'Pass ?id=<result id> to delete one result, or ?all=true to delete all.' });
       const { rowCount } = await pool.query('DELETE FROM quiz_results');
+      await pool.query('DELETE FROM exam_attempts');
+      await audit(user, 'result.delete_all', `${rowCount} result(s)`);
       return res.status(200).json({ ok: true, deleted: rowCount });
     }
 

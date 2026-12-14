@@ -54,6 +54,40 @@ export function ensureSchema() {
       ALTER TABLE quiz_results ADD COLUMN IF NOT EXISTS left_count INTEGER NOT NULL DEFAULT 0;
       ALTER TABLE quiz_results ADD COLUMN IF NOT EXISTS ended_early BOOLEAN NOT NULL DEFAULT false;
       ALTER TABLE quiz_results ADD COLUMN IF NOT EXISTS end_reason TEXT;
+      -- quiz attempts run on the server (api/exam.js); one per person per quiz
+      CREATE TABLE IF NOT EXISTS exam_attempts (
+        id          BIGSERIAL PRIMARY KEY,
+        user_id     BIGINT      NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        quiz_key    TEXT        NOT NULL,
+        quiz_title  TEXT        NOT NULL,
+        questions   JSONB       NOT NULL,
+        answers     JSONB       NOT NULL DEFAULT '[]'::jsonb,
+        correct     INTEGER     NOT NULL DEFAULT 0,
+        left_count  INTEGER     NOT NULL DEFAULT 0,
+        reason      TEXT,
+        status      TEXT        NOT NULL DEFAULT 'open',
+        started_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+        finished_at TIMESTAMPTZ,
+        UNIQUE (user_id, quiz_key)
+      );
+      ALTER TABLE quiz_results ADD COLUMN IF NOT EXISTS attempt_id BIGINT REFERENCES exam_attempts(id) ON DELETE SET NULL;
+      -- failed sign-ins, for rate limiting by network address (instead of locking people's accounts)
+      CREATE TABLE IF NOT EXISTS login_failures (
+        id        BIGSERIAL PRIMARY KEY,
+        ip        TEXT        NOT NULL,
+        username  TEXT        NOT NULL,
+        at        TIMESTAMPTZ NOT NULL DEFAULT now()
+      );
+      CREATE INDEX IF NOT EXISTS login_failures_ip_idx ON login_failures (ip, at);
+      -- what admins did (who, when, what)
+      CREATE TABLE IF NOT EXISTS audit_log (
+        id         BIGSERIAL PRIMARY KEY,
+        at         TIMESTAMPTZ NOT NULL DEFAULT now(),
+        actor_id   BIGINT,
+        actor_name TEXT        NOT NULL DEFAULT '',
+        action     TEXT        NOT NULL,
+        details    TEXT        NOT NULL DEFAULT ''
+      );
       CREATE TABLE IF NOT EXISTS training_materials (
         id          BIGSERIAL PRIMARY KEY,
         title       TEXT        NOT NULL,
@@ -122,13 +156,50 @@ export function verifyPassword(password, stored) {
   return crypto.timingSafeEqual(actual, expected);
 }
 
+// Passwords people pick most often (with letters and a number); refused even when long enough.
+const COMMON_PASSWORDS = new Set(['password1', 'password12', 'password123', 'password1234', 'passw0rd', 'passw0rd1',
+  'qwerty123', 'qwerty1234', 'abc12345', 'abcd1234', 'abc123456', '1q2w3e4r', '1q2w3e4r5t', 'iloveyou1', 'welcome1',
+  'welcome123', 'letmein1', 'admin123', 'admin1234', 'administrator1', 'changeme1', 'changeme123', 'monkey123',
+  'dragon123', 'football1', 'baseball1', 'sunshine1', 'princess1', 'trustno1', 'master123', 'hello123', 'test1234',
+  'test12345', 'summer2024', 'summer2025', 'summer2026', 'winter2025', 'winter2026', 'spring2026', 'mirneuro1',
+  'mirneurology1', 'neurology1', 'neurology123', 'doctor123', 'medical123', 'clinic123', 'hospital1']);
+
 /** Returns an error message, or null if the password is acceptable. */
-export function passwordProblem(password) {
+export function passwordProblem(password, username) {
   const p = String(password ?? '');
-  if (p.length < 8) return 'Password must be at least 8 characters.';
+  if (p.length < 10) return 'Password must be at least 10 characters.';
   if (p.length > 200) return 'Password is too long.';
   if (!/[A-Za-z]/.test(p) || !/[0-9]/.test(p)) return 'Password must contain at least one letter and one number.';
+  const low = p.toLowerCase();
+  if (COMMON_PASSWORDS.has(low) || /^(.)\1+$/.test(p) || /^(0123456789|1234567890|abcdefghij)/.test(low)) return 'This password is too common. Please choose another.';
+  if (username && String(username).length >= 3 && low.includes(String(username).toLowerCase())) return 'The password must not contain your username.';
   return null;
+}
+
+// Possible patient information (PHI). The manual's database is not meant to hold any (same checks as the page).
+const PHI_CHECKS = [
+  ['date of birth', /\b(DOB|D\.O\.B\.?|date of birth|birth ?date)\b/i],
+  ['medical record / account number', /\b(MRN|medical record (no|number|#)|chart (no|number|#)|acct ?#|account (no|number|#))\b/i],
+  ['Social Security number', /\b\d{3}-\d{2}-\d{4}\b/],
+  ['patient name label', /\b(patient name|pt\.? name|patient:|pt:)/i],
+];
+/** Labels of the kinds of patient information the text seems to contain (empty if none). */
+export function findPhi(text) {
+  return PHI_CHECKS.filter(([, re]) => re.test(String(text || ''))).map(([label]) => label);
+}
+
+/** The caller's network address (Vercel sets x-forwarded-for; the first entry is the client). */
+export function clientIp(req) {
+  const xff = String(req.headers?.['x-forwarded-for'] || '').split(',')[0].trim();
+  return cleanLine(xff || req.headers?.['x-real-ip'] || req.socket?.remoteAddress || 'unknown', 64);
+}
+
+/** Records what an admin did. Never fails the request. */
+export async function audit(user, action, details) {
+  try {
+    await pool.query('INSERT INTO audit_log (actor_id, actor_name, action, details) VALUES ($1, $2, $3, $4)',
+      [user?.id ?? null, user ? `${user.full_name} (${user.username})` : 'AI worker key / master password', action, cleanLine(details, 500)]);
+  } catch (err) { console.warn('audit log failed:', err.message); }
 }
 
 // ── Sessions (signed cookie; middleware.js verifies the same signature) ───────
