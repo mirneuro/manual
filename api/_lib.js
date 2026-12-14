@@ -53,6 +53,7 @@ export function ensureSchema() {
       ALTER TABLE quiz_results ADD COLUMN IF NOT EXISTS user_id BIGINT REFERENCES users(id) ON DELETE SET NULL;
       ALTER TABLE quiz_results ADD COLUMN IF NOT EXISTS left_count INTEGER NOT NULL DEFAULT 0;
       ALTER TABLE quiz_results ADD COLUMN IF NOT EXISTS ended_early BOOLEAN NOT NULL DEFAULT false;
+      ALTER TABLE quiz_results ADD COLUMN IF NOT EXISTS end_reason TEXT;
       CREATE TABLE IF NOT EXISTS training_materials (
         id          BIGSERIAL PRIMARY KEY,
         title       TEXT        NOT NULL,
