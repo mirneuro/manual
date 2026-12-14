@@ -253,6 +253,7 @@ body.exam-active #to-top{display:none!important;}
 #exam-warn button:hover{background:#991b1b;}
 .exam-flag{background:#fef3c7;color:#92400e;border-radius:99px;padding:3px 10px;font-size:12px;font-weight:700;white-space:nowrap;}
 .exam-flag.bad{background:#fee2e2;color:#991b1b;}
+body:not(.is-admin) button[onclick^="hqRetake"],body:not(.is-admin) button[onclick^="gqRetry"],body:not(.is-admin) #sbar-result button[onclick="sbarInit()"]{display:none!important;}
 .exam-reason{font-size:11.5px;color:#991b1b;margin-top:4px;max-width:220px;margin-left:auto;margin-right:auto;line-height:1.35;}
 .att-note{font-size:13px;font-weight:700;color:#0f766e;margin:8px auto;text-align:center;}
 .att-note.none{color:#b91c1c;background:#fee2e2;border-radius:8px;padding:8px 12px;max-width:420px;}
@@ -20185,7 +20186,7 @@ function saveQuizResult(name,quizTitle,correct,total,passed){
   const entry={quiz:quizTitle,correct:correct,total:total,uid:AUTH_USER?AUTH_USER.id:null,left_count:EXAM_LAST.left,ended_early:EXAM_LAST.ended,end_reason:EXAM_LAST.reason||''};
   attRecord(quizTitle);
   resultsPost(entry).then(function(){setTimeout(myResultsLoad,300);setTimeout(attLoad,400);},function(e){
-    if(e.status===409){alert('You have no attempts left for this quiz, so this result was not saved. Please contact your supervisor.');return;}
+    if(e.status===409){alert('You have already taken this quiz, so this result was not saved. Please contact your supervisor.');return;}
     if(e.permanent){alert('Your quiz result could not be saved. Please retake the quiz or tell your supervisor.');return;}
     if(!entry.uid)return;
     const pending=resultsPendingLoad();pending.push(entry);resultsPendingStore(pending);
@@ -20199,8 +20200,8 @@ function resultsFetch(pw){
       if(r.status===401){authExpired();throw new Error('Your session expired. Please sign in again.');}
       if(!r.ok)throw new Error(data.error||'Could not load results (server error).');
       return (data.results||[]).map(function(x){
-        return {id:x.id,name:x.name,quiz:x.quiz,correct:x.correct,total:x.total,score:x.score,passed:x.passed,date:resultsFmtDate(x.created_at),left:x.left_count||0,ended:!!x.ended_early,reason:x.end_reason||''};
-      });
+        return {id:x.id,name:x.name,quiz:x.quiz,correct:x.correct,total:x.total,score:x.score,passed:x.passed,date:resultsFmtDate(x.created_at),left:x.left_count||0,ended:!!x.ended_early,reason:x.end_reason||'',uid:x.user_id};
+      }).filter(resultsOnePerPerson());
     });
   },function(){throw new Error('Could not reach the results server. Check your connection.');});
 }
@@ -20277,9 +20278,9 @@ function resultsRender(){
           '<td style="padding:11px 14px;color:var(--text)">'+escH(r.quiz)+'</td>'+
           '<td style="padding:11px 14px;text-align:center;font-weight:700;color:'+(r.passed?'#16a34a':'#dc2626')+'">'+r.score+'%<span style="font-weight:400;font-size:12px;color:var(--muted)"> ('+r.correct+'/'+r.total+')</span></td>'+
           '<td style="padding:11px 14px;text-align:center"><span style="background:'+(r.passed?'#dcfce7':'#fee2e2')+';color:'+(r.passed?'#15803d':'#991b1b')+';border-radius:99px;padding:3px 10px;font-size:12px;font-weight:700">'+(r.passed?'PASSED':'NOT PASSED')+'</span></td>'+
-          '<td style="padding:11px 14px;text-align:center">'+(r.ended?'<span class="exam-flag bad">⛔ Ended</span><div class="exam-reason">'+escH(r.reason||'Left the quiz screen')+'</div>':r.left?'<span class="exam-flag">⚠️ '+r.left+'×</span>':'<span style="color:#16a34a;font-weight:700">✓ OK</span>')+'</td>'+
+          '<td style="padding:11px 14px;text-align:center">'+(r.ended?'<span class="exam-flag bad">⛔ Ended</span><div class="exam-reason">'+escH(r.reason||'Left the quiz screen')+'</div>':r.left?'<span class="exam-flag">⚠️ Warned once</span><div class="exam-reason">'+escH((r.reason||'').replace(/^Warned once: /,''))+'</div>':'<span style="color:#16a34a;font-weight:700">✓ OK</span>')+'</td>'+
           '<td style="padding:11px 14px;color:var(--muted);font-size:12.5px">'+escH(r.date)+'</td>'+
-          '<td style="padding:6px 10px;text-align:center"><button type="button" class="res-del" title="Delete this result" style="background:none;border:1px solid #fecaca;color:#dc2626;border-radius:6px;padding:4px 10px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap">🗑 Delete</button></td>';
+          '<td style="padding:6px 10px;text-align:center"><button type="button" class="res-del" title="Delete this result (the person can then take the quiz again)" style="background:none;border:1px solid #fecaca;color:#dc2626;border-radius:6px;padding:4px 10px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap">🗑 Delete</button></td>';
         tr.querySelector('.res-del').onclick=function(){resultsDeleteOne(r,this);};
         tbody.appendChild(tr);
       });
@@ -20306,14 +20307,24 @@ function resultsExport(){
   }catch(e){alert('Export failed.');}
 }
 
+// One result per person per quiz: keeps their first (official) attempt and remembers the ids of any later ones
+// (saved before the one-attempt rule) so deleting the row clears them all and the person can take it again.
+function resultsOnePerPerson(){
+  const seen={};
+  return function(r){
+    const k=(r.uid||('n:'+r.name))+'|'+r.quiz;
+    if(seen[k]){seen[k].ids.push(r.id);return false;}
+    r.ids=[r.id];seen[k]=r;return true;
+  };
+}
 function resultsDeleteOne(r,btn){
   if(!resultsAdminPw||!r.id)return;
-  if(!confirm('Delete this result?\n\n'+r.name+' — '+r.quiz+'\n'+r.score+'% ('+r.correct+'/'+r.total+'), '+r.date+'\n\nThis cannot be undone.'))return;
+  if(!confirm('Delete this result?\n\n'+r.name+' — '+r.quiz+'\n'+r.score+'% ('+r.correct+'/'+r.total+'), '+r.date+'\n\n'+r.name+' will then be able to take this quiz again. This cannot be undone.'))return;
   if(btn){btn.disabled=true;btn.textContent='Deleting…';}
-  fetch(RESULTS_API+'?id='+encodeURIComponent(r.id),{method:'DELETE',headers:resultsHdr()})
-    .then(function(res){
-      if(res.status===401){authExpired();throw new Error('Your session expired. Please sign in again.');}
-      if(!res.ok&&res.status!==404)throw new Error('Could not delete the result. Please try again.');
+  Promise.all((r.ids||[r.id]).map(function(id){return fetch(RESULTS_API+'?id='+encodeURIComponent(id),{method:'DELETE',headers:resultsHdr()});}))
+    .then(function(all){
+      if(all.some(function(res){return res.status===401;})){authExpired();throw new Error('Your session expired. Please sign in again.');}
+      if(all.some(function(res){return !res.ok&&res.status!==404;}))throw new Error('Could not delete the result. Please try again.');
       resultsCache=resultsCache.filter(function(x){return x.id!==r.id;});
       resultsSyncQuizFilter();resultsRender();
     })
@@ -21266,7 +21277,8 @@ function myResultsLoad(){
     if(!r.ok)throw new Error('Could not load your results right now. Please try again in a moment.');
     return r.json();
   }).then(function(d){
-    const rows=d.results||[]; // newest first
+    const seenQ={};
+    const rows=(d.results||[]).slice().reverse().filter(function(r){if(seenQ[r.quiz])return false;seenQ[r.quiz]=1;return true;}).reverse(); // newest first; one per quiz (the first, official attempt)
     const byQuiz={};
     rows.forEach(function(r){
       const q=byQuiz[r.quiz]||(byQuiz[r.quiz]={best:null,last:null,n:0});
@@ -21288,29 +21300,29 @@ function myResultsLoad(){
       '<div class="mr-who">👤 <strong>'+qbEsc(AUTH_USER.full_name)+'</strong> · showing your results only</div>'+
       '<div class="mr-stats">'+
         stat(passed.length+' / '+quizzes.length,'Quizzes passed','#16a34a')+
-        stat(rows.length,'Total attempts','var(--primary)')+
+        stat(rows.length,'Quizzes taken','var(--primary)')+
         stat(taken.length?avg+'%':'—','Average best score',avg>=80?'#16a34a':'#d97706')+
         stat(rows.length?qbDate(rows[0].created_at):'—','Last attempt','var(--primary)')+
       '</div>'+
       '<div class="qb-card"><div class="qb-card-title">Your quizzes</div><div style="overflow-x:auto"><table class="qb-table">'+
-        '<thead><tr><th>Quiz</th><th>Status</th><th>Best score</th><th>Attempts</th><th>Last attempt</th><th></th></tr></thead><tbody>'+
+        '<thead><tr><th>Quiz</th><th>Status</th><th>Score</th><th>Attempt</th><th>Taken on</th><th></th></tr></thead><tbody>'+
         quizzes.map(function(q){
           const s=byQuiz[q.title];
           const status=!s?'<span class="qb-status mr-none">Not started</span>':s.best.passed?'<span class="qb-status qb-pub">✓ Passed</span>':'<span class="qb-status qb-draft">Not passed yet</span>';
           const left=ATT_MAX-(s?s.n:0);
-          const go=s&&left<=0&&!s.best.passed?'<span class="qb-sub" style="color:#b91c1c;font-weight:700">No attempts left</span>':q.tab&&!(s&&s.best.passed)?'<button class="qb-link" onclick="swId(\''+q.tab+'\')">'+(s?'Retake':'Take quiz')+' →</button>':'';
+          const go=s&&left<=0&&!s.best.passed?'<span class="qb-sub" style="color:#b91c1c;font-weight:700">Attempt used</span>':q.tab&&!(s&&s.best.passed)?'<button class="qb-link" onclick="swId(\''+q.tab+'\')">'+(s?'Retake':'Take quiz')+' →</button>':'';
           return '<tr><td><strong>'+qbEsc(q.title)+'</strong></td><td>'+status+'</td>'+
             '<td>'+(s?'<strong style="color:'+(s.best.passed?'#16a34a':'#dc2626')+'">'+s.best.score+'%</strong> <span class="qb-sub">('+s.best.correct+'/'+s.best.total+')</span>':'—')+'</td>'+
             '<td style="text-align:center">'+(s?s.n:0)+' / '+ATT_MAX+'</td><td>'+(s?qbDate(s.last.created_at):'—')+'</td><td>'+go+'</td></tr>';
         }).join('')+
       '</tbody></table></div></div>'+
-      '<div class="qb-card"><div class="qb-card-title">Attempt history <span class="qb-pill">'+rows.length+'</span></div>'+
+      '<div class="qb-card"><div class="qb-card-title">Your results <span class="qb-pill">'+rows.length+'</span></div>'+
         (rows.length?'<div style="overflow-x:auto;max-height:420px;overflow-y:auto"><table class="qb-table">'+
           '<thead><tr><th>Date</th><th>Quiz</th><th>Score</th><th>Result</th></tr></thead><tbody>'+
           rows.map(function(r){
             return '<tr><td style="white-space:nowrap">'+qbEsc(mrTime(r.created_at))+'</td><td>'+qbEsc(r.quiz)+'</td>'+
               '<td><strong>'+r.score+'%</strong> <span class="qb-sub">('+r.correct+'/'+r.total+')</span></td>'+
-              '<td>'+(r.ended_early?'<span class="qb-status exam-flag bad">⛔ Ended</span><div class="exam-reason">'+qbEsc(r.end_reason||'Left the quiz screen')+'</div>':r.passed?'<span class="qb-status qb-pub">Passed</span>':'<span class="qb-status qb-draft">Not passed</span>')+'</td></tr>';
+              '<td>'+(r.ended_early?'<span class="qb-status exam-flag bad">⛔ Ended</span><div class="exam-reason">'+qbEsc(r.end_reason||'Left the quiz screen')+'</div>':r.left_count?'<span class="qb-status exam-flag">'+(r.passed?'Passed':'Not passed')+' · ⚠️ warned once</span><div class="exam-reason">'+qbEsc((r.end_reason||'').replace(/^Warned once: /,''))+'</div>':r.passed?'<span class="qb-status qb-pub">Passed</span>':'<span class="qb-status qb-draft">Not passed</span>')+'</td></tr>';
           }).join('')+'</tbody></table></div>'
         :'<p style="font-size:14px;color:var(--muted)">You haven’t completed any quizzes yet. Open the <a href="#" onclick="swId(\'quiz\');return false">Quiz Center</a> to get started.</p>')+
       '</div>';
@@ -21333,13 +21345,14 @@ window.sw=function(id,btn){
 
 // ── Exam mode ────────────────────────────────────────────────────────────────
 // When a quiz starts it fills the whole screen (and the browser goes full screen): the tabs, search and the
-// rest of the manual can't be used; copy/paste, right-click, printing and shortcuts are blocked. Leaving the
-// quiz screen (another browser tab or app, clicking outside the window, leaving full screen, closing the page)
-// ends the attempt at once; it is scored as it stands and saved with the reason, which the person and the
-// admins can see. Each person has ATT_MAX attempts per quiz (the server enforces this too).
+// rest of the manual can't be used; copy/paste, right-click, printing and shortcuts are blocked.
+// Leaving the quiz screen (another browser tab or app, clicking outside the window, leaving full screen,
+// printing): the first time is a warning, the second time ends the quiz. Closing the page ends it at once.
+// The result is saved with the reason, which the person and the admins can see. Each person can take each
+// quiz once (ATT_MAX; the server enforces this too) — an admin can allow another try by deleting the result.
 // (A web page can't stop someone using another device — it can only notice leaving this screen.)
-const ATT_MAX=3;
-const EXAM={on:false,el:null,left:0,ended:false,reason:'',finish:null,title:''};
+const ATT_MAX=1;
+const EXAM={on:false,el:null,left:0,ended:false,reason:'',finish:null,title:'',lastHit:0};
 let EXAM_LAST={left:0,ended:false,reason:''};
 let ATT_USED={}; // quiz title -> attempts used by the signed-in person
 function attLoad(){
@@ -21366,25 +21379,25 @@ function attRender(){
     if(!n){n=document.createElement('div');n.className='att-note';q.btn.insertAdjacentElement('beforebegin',n);}
     const left=attLeft(q.title);
     n.classList.toggle('none',left<=0);
-    n.innerHTML=left<=0?'⛔ No attempts left ('+ATT_MAX+' of '+ATT_MAX+' used). Please contact your supervisor.':'Attempts left: '+left+' of '+ATT_MAX+' · 🔒 Exam mode: leaving this screen ends the attempt';
+    n.innerHTML=left<=0?'✓ You have already taken this quiz — one attempt only. See your result in <a href="#myresults" onclick="swId(\'myresults\');return false">My Quiz Results</a>.'
+      :'⚠️ One attempt only · 🔒 Exam mode: leaving the quiz screen once = warning, twice = the quiz ends';
     q.btn.style.display=left<=0?'none':'';
   });
 }
 function attCanStart(title){
   if(!AUTH_USER||authIsAdmin()||attLeft(title)>0)return true;
-  alert('You have no attempts left for "'+title+'" ('+ATT_MAX+' of '+ATT_MAX+' used). Please contact your supervisor.');
+  alert('You have already taken "'+title+'". Each quiz can be taken only once. Please contact your supervisor if you need another try.');
   return false;
 }
 function examStart(el,finish,title){
   if(!el)return;
   if(EXAM.on)examEnd();
-  Object.assign(EXAM,{on:true,el:el,left:0,ended:false,reason:'',finish:finish,title:title||''});
+  Object.assign(EXAM,{on:true,el:el,left:0,ended:false,reason:'',finish:finish,title:title||'',lastHit:0});
   EXAM_LAST={left:0,ended:false,reason:''};
   const s=document.getElementById('si');if(s){clearS();s.blur();}
   el.querySelectorAll('.exam-ended-note').forEach(function(x){x.remove();});
   el.classList.add('exam-on');document.body.classList.add('exam-active');
-  const n=(ATT_USED[title]||0)+1;
-  el.insertAdjacentHTML('afterbegin','<div class="exam-bar">🔒 Exam mode'+(AUTH_USER&&!authIsAdmin()?' — attempt '+n+' of '+ATT_MAX:'')+'. Leaving this screen (another tab, app or window) ends this attempt.</div>');
+  el.insertAdjacentHTML('afterbegin','<div class="exam-bar">🔒 Exam mode — one attempt only. Stay on this screen: the 1st time you leave you get a warning, the 2nd time the quiz ends. <span class="exam-left">Warnings: 0 / 1</span></div>');
   el.scrollTop=0;
   examFullscreen();
 }
@@ -21402,23 +21415,34 @@ function examEnd(){
   if(document.fullscreenElement&&document.exitFullscreen)document.exitFullscreen().catch(function(){});
   if(el)setTimeout(function(){el.scrollIntoView({block:'start'});},50);
 }
-function examLeft(why){
+// force: end the quiz now (closing the page) instead of warning first
+function examLeft(why,force){
   if(!EXAM.on)return;
-  EXAM.left++;EXAM.ended=true;EXAM.reason=why;
-  const el=EXAM.el,fin=EXAM.finish,title=EXAM.title;
+  const now=Date.now();
+  if(!force&&now-EXAM.lastHit<1500)return; // one trip away fires several events (blur, hidden, full screen)
+  EXAM.lastHit=now;EXAM.left++;
+  const w=document.getElementById('exam-warn');
+  if(EXAM.left===1&&!force){
+    EXAM.reason='Warned once: '+why;
+    const tag=EXAM.el&&EXAM.el.querySelector('.exam-left');if(tag)tag.textContent='Warnings: 1 / 1';
+    w.querySelector('.box').innerHTML='<h3>⚠️ Warning — you left the quiz</h3><p>'+qbEsc(why)+'<br>This has been recorded and your supervisor can see it.<br><strong>If you leave the quiz screen again, the quiz will end and you will not be able to take it again.</strong></p><button onclick="examResume()">Return to the quiz</button>';
+    w.style.display='flex';
+    return;
+  }
+  EXAM.ended=true;EXAM.reason=(EXAM.left>1?'Quiz ended — left the quiz screen a 2nd time: ':'Quiz ended: ')+why;
+  const el=EXAM.el,fin=EXAM.finish;
   if(fin)fin(); // ends exam mode, scores and saves the attempt with the reason
-  const left=AUTH_USER&&!authIsAdmin()?Math.max(attLeft(title),0):null;
-  const msg='⛔ <strong>This attempt was ended:</strong> '+qbEsc(why)+' Unanswered questions count as wrong. Your supervisor can see this.'+
-    (left===null?'':left>0?' You have <strong>'+left+' attempt'+(left===1?'':'s')+' left</strong>.':' <strong>You have no attempts left</strong> — please contact your supervisor.');
+  const msg='⛔ <strong>Your quiz was ended.</strong> '+qbEsc(why)+(EXAM_LAST.left>1?' (2nd time — you had already been warned.)':'')+
+    ' Unanswered questions count as wrong. You cannot take this quiz again. Your supervisor can see this.';
   const ab=el&&el.querySelector(':scope > .ab');
   if(ab)ab.insertAdjacentHTML('afterbegin','<div class="exam-ended-note">'+msg+'</div>');
-  const w=document.getElementById('exam-warn');
-  w.querySelector('.box').innerHTML='<h3>⛔ Quiz attempt ended</h3><p>'+msg+'</p><button onclick="document.getElementById(\'exam-warn\').style.display=\'none\'">OK</button>';
+  w.querySelector('.box').innerHTML='<h3>⛔ Quiz ended</h3><p>'+msg+'</p><button onclick="document.getElementById(\'exam-warn\').style.display=\'none\'">OK</button>';
   w.style.display='flex';
 }
-document.addEventListener('visibilitychange',function(){if(document.hidden)examLeft('Switched to another tab or app, or closed the page, during the quiz.');});
-window.addEventListener('blur',function(){setTimeout(function(){if(EXAM.on&&!document.hasFocus())examLeft('Clicked outside the quiz window (another app or window) during the quiz.');},300);});
-function examFsChange(){if(EXAM.on&&!document.fullscreenElement&&!document.webkitFullscreenElement)examLeft('Left full screen during the quiz.');}
+function examResume(){document.getElementById('exam-warn').style.display='none';examFullscreen();}
+document.addEventListener('visibilitychange',function(){if(document.hidden)examLeft('Switched to another tab or app during the quiz.');});
+window.addEventListener('blur',function(){setTimeout(function(){if(EXAM.on&&!document.hasFocus()&&document.getElementById('exam-warn').style.display!=='flex')examLeft('Clicked outside the quiz window (another app or window) during the quiz.');},300);});
+function examFsChange(){if(EXAM.on&&!document.fullscreenElement&&!document.webkitFullscreenElement&&document.getElementById('exam-warn').style.display!=='flex')examLeft('Left full screen during the quiz.');}
 document.addEventListener('fullscreenchange',examFsChange);document.addEventListener('webkitfullscreenchange',examFsChange);
 ['copy','cut','paste','contextmenu','selectstart','dragstart'].forEach(function(t){
   document.addEventListener(t,function(e){if(EXAM.on){e.preventDefault();}},true);
@@ -21434,7 +21458,7 @@ document.addEventListener('keydown',function(e){
 },true);
 window.addEventListener('beforeprint',function(){if(EXAM.on)examLeft('Tried to print during the quiz.');});
 window.addEventListener('beforeunload',function(e){if(EXAM.on){e.preventDefault();e.returnValue='';}});
-window.addEventListener('pagehide',function(){if(EXAM.on)examLeft('Closed or left the website during the quiz.');});
+window.addEventListener('pagehide',function(){if(EXAM.on)examLeft('Closed or left the website during the quiz.',true);});
 // Turn exam mode on when each kind of quiz starts, and off when it finishes.
 (function(){
   const wrap=function(name,after){const orig=window[name];window[name]=function(){const r=orig.apply(this,arguments);after.apply(this,arguments);return r;};};

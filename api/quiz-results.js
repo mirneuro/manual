@@ -8,12 +8,12 @@
 //
 // Admin = a signed-in admin account (or the x-admin-password header when ALLOW_ADMIN_PASSWORD_HEADER=true).
 // Staff can only save and read their own results; they can never see others' results or delete anything.
-// Each person gets MAX_ATTEMPTS attempts per quiz; an admin can give more by deleting old attempts.
+// Each person gets MAX_ATTEMPTS attempt(s) per quiz; an admin can allow another by deleting the result.
 
 import { pool, getAuth, parseBody, cleanLine, withErrors } from './_lib.js';
 
 const PASS_PERCENT = 80; // every quiz in the manual requires 80% to pass
-const MAX_ATTEMPTS = 3;  // attempts per person per quiz
+const MAX_ATTEMPTS = 1;  // attempts per person per quiz
 
 const COLUMNS =`r.id, r.name, r.quiz, r.correct, r.total, r.score, r.passed, r.created_at, r.user_id, r.left_count, r.ended_early, r.end_reason, u.username`;
 
@@ -38,13 +38,14 @@ export default function handler(req, res) {
       }
       // How many times the person left the quiz screen (exam mode), and whether the quiz was ended for it.
       const leftCount = Number.isInteger(Number(body.left_count)) ? Math.min(Math.max(Number(body.left_count), 0), 1000) : 0;
-      const endReason = cleanLine(body.end_reason, 200) || null; // why the attempt was ended (e.g. left the quiz)
-      const endedEarly = body.ended_early === true || !!endReason;
+      // Why the person was warned, or why the attempt was ended (e.g. left the quiz screen).
+      const endReason = cleanLine(body.end_reason, 200) || null;
+      const endedEarly = body.ended_early === true;
       if (user && role !== 'admin') {
         const { rows: used } = await pool.query(
           'SELECT COUNT(*)::int AS n FROM quiz_results WHERE user_id = $1 AND quiz = $2', [user.id, quiz]);
         if (used[0].n >= MAX_ATTEMPTS) {
-          return res.status(409).json({ error: 'No attempts left for this quiz. Please contact your supervisor.', attempts: used[0].n });
+          return res.status(409).json({ error: 'You have already taken this quiz. Please contact your supervisor.', attempts: used[0].n });
         }
       }
       const score = Math.round((correct / total) * 100);
