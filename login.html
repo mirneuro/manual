@@ -46,7 +46,7 @@ input:focus{border-color:#0ea5c8;background:#fff;box-shadow:0 0 0 4px rgba(14,16
 
   <!-- Change password -->
   <form id="f-change" class="hidden">
-    <div class="note" id="change-note">Choose a new password: at least 8 characters, with a letter and a number.</div>
+    <div class="note" id="change-note">Choose a new password: at least 10 characters, with a letter and a number, not a common password.</div>
     <div id="c-current-wrap">
       <label for="c-current">Current password</label>
       <input id="c-current" type="password" autocomplete="current-password">
@@ -113,8 +113,8 @@ input:focus{border-color:#0ea5c8;background:#fff;box-shadow:0 0 0 4px rgba(14,16
   function showChange(forced){
     document.getElementById('c-current-wrap').classList.toggle('hidden',forced&&!!tempPassword);
     document.getElementById('change-note').textContent=forced
-      ?'Welcome! Before you continue, replace your temporary password with your own: at least 8 characters, with a letter and a number.'
-      :'Choose a new password: at least 8 characters, with a letter and a number.';
+      ?'Welcome! Before you continue, replace your temporary password with your own: at least 10 characters, with a letter and a number, not a common password.'
+      :'Choose a new password: at least 10 characters, with a letter and a number, not a common password.';
     document.getElementById('c-cancel').classList.toggle('hidden',forced);
     show('change',forced?'Set your own password':'Change your password');
   }

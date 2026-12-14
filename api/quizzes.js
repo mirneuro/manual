@@ -1,6 +1,7 @@
 // Quizzes built from training materials.
 //
-//   GET    /api/quizzes            published quizzes (any signed-in user — used by the Quiz Center)
+//   GET    /api/quizzes            published quizzes, WITHOUT questions (any signed-in user — the Quiz Center;
+//                                  the questions are given out one attempt at a time by api/exam.js)
 //          with admin password / AI key: all quizzes, ?status=draft|published to filter
 //   GET    /api/quizzes?id=5       one quiz                       admin or AI key
 //   POST   /api/quizzes            create a quiz                  admin, or AI key (always saved as draft)
@@ -12,7 +13,7 @@
 // ("question", "options", "answer", "explanation" are accepted as aliases.)
 
 import {
-  pool, getRole, parseBody, parseId, cleanText, cleanLine, validateQuestions, withErrors, QUIZ_STATUSES,
+  pool, getAuth, audit, parseBody, parseId, cleanText, cleanLine, validateQuestions, withErrors, QUIZ_STATUSES,
 } from './_lib.js';
 
 const COLUMNS = `id, title, department, description, material_id, questions, status, source, per_attempt,
@@ -29,7 +30,7 @@ function fkError(err) { return err && err.code === '23503'; }
 
 export default function handler(req, res) {
   return withErrors(req, res, async () => {
-    const role = await getRole(req);
+    const { role, user } = await getAuth(req);
     if (!role || role === 'pending') return res.status(401).json({ error: 'Please sign in.' });
     const id = req.query?.id !== undefined ? parseId(req.query.id) : undefined;
     if (id === null) return res.status(400).json({ error: 'Invalid id.' });
@@ -37,7 +38,7 @@ export default function handler(req, res) {
     if (req.method === 'GET') {
       if (role === 'staff' || req.query?.view === 'center') { // the Quiz Center: published quizzes only
         const { rows } = await pool.query(
-          `SELECT id, title, department, description, questions, per_attempt FROM quizzes
+          `SELECT id, title, department, description, per_attempt, jsonb_array_length(questions) AS question_count FROM quizzes
             WHERE status = 'published' AND jsonb_array_length(questions) > 0
             ORDER BY created_at ASC, id ASC`
         );
@@ -148,6 +149,7 @@ export default function handler(req, res) {
           vals
         );
         if (!rows.length) return res.status(404).json({ error: 'Quiz not found.' });
+        if (body.status !== undefined) await audit(user, 'quiz.' + (body.status === 'published' ? 'publish' : 'unpublish'), rows[0].title);
         return res.status(200).json({ quiz: rows[0] });
       } catch (err) {
         if (fkError(err)) return res.status(400).json({ error: 'material_id does not match any material.' });
@@ -157,8 +159,9 @@ export default function handler(req, res) {
 
     if (req.method === 'DELETE') {
       if (!id) return res.status(400).json({ error: 'id is required.' });
-      const { rowCount } = await pool.query('DELETE FROM quizzes WHERE id = $1', [id]);
-      if (!rowCount) return res.status(404).json({ error: 'Quiz not found.' });
+      const { rows: del } = await pool.query('DELETE FROM quizzes WHERE id = $1 RETURNING title', [id]);
+      if (!del.length) return res.status(404).json({ error: 'Quiz not found.' });
+      await audit(user, 'quiz.delete', del[0].title);
       return res.status(200).json({ ok: true });
     }
 
