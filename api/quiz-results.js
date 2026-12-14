@@ -13,7 +13,7 @@ import { pool, getAuth, parseBody, cleanLine, withErrors } from './_lib.js';
 
 const PASS_PERCENT = 80; // every quiz in the manual requires 80% to pass
 
-const COLUMNS =`r.id, r.name, r.quiz, r.correct, r.total, r.score, r.passed, r.created_at, r.user_id, u.username`;
+const COLUMNS =`r.id, r.name, r.quiz, r.correct, r.total, r.score, r.passed, r.created_at, r.user_id, r.left_count, r.ended_early, u.username`;
 
 export default function handler(req, res) {
   return withErrors(req, res, async () => {
@@ -34,12 +34,15 @@ export default function handler(req, res) {
           total < 1 || total > 1000 || correct < 0 || correct > total) {
         return res.status(400).json({ error: 'Invalid quiz result.' });
       }
+      // How many times the person left the quiz screen (exam mode), and whether the quiz was ended for it.
+      const leftCount = Number.isInteger(Number(body.left_count)) ? Math.min(Math.max(Number(body.left_count), 0), 1000) : 0;
+      const endedEarly = body.ended_early === true;
       const score = Math.round((correct / total) * 100);
       const passed = score >= PASS_PERCENT; // decided here, never taken from the browser
       const { rows } = await pool.query(
-        `INSERT INTO quiz_results (name, quiz, correct, total, score, passed, user_id)
-         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id, created_at`,
-        [name, quiz, correct, total, score, passed, user ? user.id : null]
+        `INSERT INTO quiz_results (name, quiz, correct, total, score, passed, user_id, left_count, ended_early)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id, created_at`,
+        [name, quiz, correct, total, score, passed, user ? user.id : null, leftCount, endedEarly]
       );
       return res.status(201).json({ ok: true, id: rows[0].id, created_at: rows[0].created_at });
     }

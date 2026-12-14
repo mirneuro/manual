@@ -235,6 +235,25 @@ body.is-admin .tb[onclick*="'myresults'"],body.is-admin .ovc[onclick*="'myresult
 .qb-chip{border:1.5px solid var(--border);background:#fff;border-radius:99px;padding:6px 14px;font-size:13.5px;font-weight:700;color:var(--primary);cursor:pointer;}
 .qb-chip:hover{border-color:var(--accent);}
 .qb-chip.on{background:var(--primary);border-color:var(--primary);color:#fff;}
+/* ── Exam mode: while a quiz runs it fills the screen and nothing else on the page can be used ── */
+body.exam-active{overflow:hidden!important;}
+body.exam-active .exam-on{position:fixed!important;inset:0;z-index:10000;margin:0!important;border-radius:0!important;overflow:auto;background:#eef2f7;padding:0 0 40px;
+  -webkit-user-select:none;user-select:none;}
+body.exam-active .exam-on > .ah{pointer-events:none;}
+body.exam-active .exam-on > .ah .chev{display:none;}
+body.exam-active .exam-on > .ab{display:block!important;max-width:860px;margin:0 auto;background:#fff;border-radius:12px;}
+body.exam-active #to-top{display:none!important;}
+.exam-bar{position:sticky;top:0;z-index:2;background:#7f1d1d;color:#fff;padding:10px 18px;display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;font-size:13.5px;font-weight:600;}
+.exam-bar .exam-left{background:#fff;color:#7f1d1d;border-radius:99px;padding:2px 10px;font-weight:800;}
+#exam-warn{position:fixed;inset:0;z-index:10001;background:rgba(15,23,42,.85);display:none;align-items:center;justify-content:center;padding:20px;}
+#exam-warn .box{background:#fff;border-radius:14px;max-width:460px;width:100%;padding:26px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.4);}
+#exam-warn h3{color:#b91c1c;margin:0 0 10px;font-size:20px;}
+#exam-warn p{font-size:14.5px;color:#334155;line-height:1.6;margin:0 0 16px;}
+#exam-warn button{background:#b91c1c;color:#fff;border:none;border-radius:8px;padding:11px 26px;font-size:15px;font-weight:700;cursor:pointer;}
+#exam-warn button:hover{background:#991b1b;}
+.exam-flag{background:#fef3c7;color:#92400e;border-radius:99px;padding:3px 10px;font-size:12px;font-weight:700;white-space:nowrap;}
+.exam-flag.bad{background:#fee2e2;color:#991b1b;}
+@media print{body.exam-active *{display:none!important;}}
 /* ── Easier navigation ── */
 .beta-short{display:none;}
 .tab-nav{position:sticky;top:var(--beta-h,38px);z-index:900;box-shadow:0 2px 8px rgba(0,0,0,.12);}
@@ -18268,6 +18287,7 @@ document.addEventListener('DOMContentLoaded',function(){
             <th style="padding:12px 14px;text-align:left;font-weight:600">Quiz</th>
             <th style="padding:12px 14px;text-align:center;font-weight:600">Score</th>
             <th style="padding:12px 14px;text-align:center;font-weight:600">Status</th>
+            <th style="padding:12px 14px;text-align:center;font-weight:600" title="How many times the person left the quiz screen while taking it">Left quiz</th>
             <th style="padding:12px 14px;text-align:left;font-weight:600">Date &amp; Time</th>
             <th style="padding:12px 14px;text-align:center;font-weight:600"></th>
           </tr>
@@ -20134,7 +20154,7 @@ function resultsPendingStore(list){try{list.length?localStorage.setItem(RESULTS_
 // Resolves when saved. Rejects with err.permanent=true when the server refused the result (it will never be
 // accepted, so it is not kept for retry); other failures (offline, server down, signed out) can be retried.
 function resultsPost(entry){
-  const body={quiz:entry.quiz,correct:entry.correct,total:entry.total};
+  const body={quiz:entry.quiz,correct:entry.correct,total:entry.total,left_count:entry.left_count||0,ended_early:!!entry.ended_early};
   return fetch(RESULTS_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),keepalive:true})
     .then(function(r){
       if(r.ok)return r;
@@ -20158,7 +20178,7 @@ function resultsFlushPending(){
 }
 
 function saveQuizResult(name,quizTitle,correct,total,passed){
-  const entry={quiz:quizTitle,correct:correct,total:total,uid:AUTH_USER?AUTH_USER.id:null};
+  const entry={quiz:quizTitle,correct:correct,total:total,uid:AUTH_USER?AUTH_USER.id:null,left_count:EXAM_LAST.left,ended_early:EXAM_LAST.ended};
   resultsPost(entry).then(function(){setTimeout(myResultsLoad,300);},function(e){
     if(e.permanent){alert('Your quiz result could not be saved. Please retake the quiz or tell your supervisor.');return;}
     if(!entry.uid)return;
@@ -20173,7 +20193,7 @@ function resultsFetch(pw){
       if(r.status===401){authExpired();throw new Error('Your session expired. Please sign in again.');}
       if(!r.ok)throw new Error(data.error||'Could not load results (server error).');
       return (data.results||[]).map(function(x){
-        return {id:x.id,name:x.name,quiz:x.quiz,correct:x.correct,total:x.total,score:x.score,passed:x.passed,date:resultsFmtDate(x.created_at)};
+        return {id:x.id,name:x.name,quiz:x.quiz,correct:x.correct,total:x.total,score:x.score,passed:x.passed,date:resultsFmtDate(x.created_at),left:x.left_count||0,ended:!!x.ended_early};
       });
     });
   },function(){throw new Error('Could not reach the results server. Check your connection.');});
@@ -20251,6 +20271,7 @@ function resultsRender(){
           '<td style="padding:11px 14px;color:var(--text)">'+escH(r.quiz)+'</td>'+
           '<td style="padding:11px 14px;text-align:center;font-weight:700;color:'+(r.passed?'#16a34a':'#dc2626')+'">'+r.score+'%<span style="font-weight:400;font-size:12px;color:var(--muted)"> ('+r.correct+'/'+r.total+')</span></td>'+
           '<td style="padding:11px 14px;text-align:center"><span style="background:'+(r.passed?'#dcfce7':'#fee2e2')+';color:'+(r.passed?'#15803d':'#991b1b')+';border-radius:99px;padding:3px 10px;font-size:12px;font-weight:700">'+(r.passed?'PASSED':'NOT PASSED')+'</span></td>'+
+          '<td style="padding:11px 14px;text-align:center">'+(r.ended?'<span class="exam-flag bad" title="Quiz was ended because the person kept leaving the quiz screen">⛔ Ended · '+r.left+'×</span>':r.left?'<span class="exam-flag">⚠️ '+r.left+'×</span>':'<span style="color:#16a34a;font-weight:700">✓</span>')+'</td>'+
           '<td style="padding:11px 14px;color:var(--muted);font-size:12.5px">'+escH(r.date)+'</td>'+
           '<td style="padding:6px 10px;text-align:center"><button type="button" class="res-del" title="Delete this result" style="background:none;border:1px solid #fecaca;color:#dc2626;border-radius:6px;padding:4px 10px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap">🗑 Delete</button></td>';
         tr.querySelector('.res-del').onclick=function(){resultsDeleteOne(r,this);};
@@ -20268,9 +20289,9 @@ function resultsExport(){
     if(!all.length){alert('No results to export.');return;}
     // quotes doubled, and text starting with = + - @ prefixed with ' so Excel doesn't run it as a formula
     const cell=function(v){v=String(v==null?'':v);if(/^[=+\-@\t\r]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"';};
-    let csv='#,Name,Quiz,Score,Correct,Total,Status,Date\n';
+    let csv='#,Name,Quiz,Score,Correct,Total,Status,Left quiz screen,Ended early,Date\n';
     all.slice().reverse().forEach((r,i)=>{
-      csv+=[i+1,cell(r.name),cell(r.quiz),r.score+'%',r.correct,r.total,r.passed?'PASSED':'NOT PASSED',cell(r.date)].join(',')+'\n';
+      csv+=[i+1,cell(r.name),cell(r.quiz),r.score+'%',r.correct,r.total,r.passed?'PASSED':'NOT PASSED',r.left||0,r.ended?'YES':'',cell(r.date)].join(',')+'\n';
     });
     const a=document.createElement('a');
     a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(csv);
@@ -21300,6 +21321,88 @@ window.sw=function(id,btn){
   if(id==='myresults')myResultsLoad();
 };
 
+// ── Exam mode ────────────────────────────────────────────────────────────────
+// When a quiz starts it fills the whole screen (and the browser goes full screen): the tabs, search and the
+// rest of the manual can't be used, copy/paste, right-click, printing and shortcuts are blocked. Leaving the
+// quiz screen (another browser tab or app, leaving full screen) is counted: a warning each time, and after
+// EXAM_MAX_LEAVES the quiz ends and is scored as it stands. The count is saved with the result for the admin.
+// (A web page can't stop someone switching to another app or device — it can only notice it and record it.)
+const EXAM_MAX_LEAVES=3;
+const EXAM={on:false,el:null,left:0,ended:false,finish:null,lastHit:0};
+let EXAM_LAST={left:0,ended:false};
+function examStart(el,finish){
+  if(!el)return;
+  if(EXAM.on)examEnd();
+  Object.assign(EXAM,{on:true,el:el,left:0,ended:false,finish:finish,lastHit:Date.now()});
+  EXAM_LAST={left:0,ended:false};
+  const s=document.getElementById('si');if(s){clearS();s.blur();}
+  el.classList.add('exam-on');document.body.classList.add('exam-active');
+  el.insertAdjacentHTML('afterbegin','<div class="exam-bar">🔒 Exam mode — stay on this screen until you finish. Leaving the quiz is recorded. <span class="exam-left">Left: 0 / '+EXAM_MAX_LEAVES+'</span></div>');
+  el.scrollTop=0;
+  examFullscreen();
+}
+function examFullscreen(){
+  const d=document.documentElement,rq=d.requestFullscreen||d.webkitRequestFullscreen;
+  if(rq&&!document.fullscreenElement&&!document.webkitFullscreenElement){try{const p=rq.call(d);if(p&&p.catch)p.catch(function(){});}catch(e){}}
+}
+function examEnd(){
+  if(!EXAM.on)return;
+  EXAM_LAST={left:EXAM.left,ended:EXAM.ended};
+  EXAM.on=false;
+  const el=EXAM.el;
+  if(el){el.classList.remove('exam-on');const b=el.querySelector(':scope > .exam-bar');if(b)b.remove();}
+  document.body.classList.remove('exam-active');
+  document.getElementById('exam-warn').style.display='none';
+  if(document.fullscreenElement&&document.exitFullscreen)document.exitFullscreen().catch(function(){});
+  if(el)setTimeout(function(){el.scrollIntoView({block:'start'});},50);
+}
+function examLeft(why){
+  if(!EXAM.on)return;
+  const now=Date.now();if(now-EXAM.lastHit<1500)return; // one trip away can fire several events
+  EXAM.lastHit=now;EXAM.left++;
+  const tag=EXAM.el&&EXAM.el.querySelector('.exam-left');if(tag)tag.textContent='Left: '+EXAM.left+' / '+EXAM_MAX_LEAVES;
+  const w=document.getElementById('exam-warn');
+  if(EXAM.left>=EXAM_MAX_LEAVES){
+    EXAM.ended=true;
+    const fin=EXAM.finish;
+    w.querySelector('.box').innerHTML='<h3>⛔ Quiz ended</h3><p>You left the quiz screen '+EXAM.left+' times. The quiz has been ended and scored as it stands; unanswered questions count as wrong. Your supervisor can see this.</p><button class="btn" onclick="document.getElementById(\'exam-warn\').style.display=\'none\'">OK</button>';
+    if(fin)fin();
+    w.style.display='flex';
+    return;
+  }
+  w.querySelector('.box').innerHTML='<h3>⚠️ You left the quiz</h3><p>'+why+'<br>This is recorded and your supervisor can see it. <strong>'+(EXAM_MAX_LEAVES-EXAM.left)+' more time'+(EXAM_MAX_LEAVES-EXAM.left===1?'':'s')+'</strong> and the quiz will end automatically.</p><button class="btn" onclick="examResume()">Return to the quiz</button>';
+  w.style.display='flex';
+}
+function examResume(){document.getElementById('exam-warn').style.display='none';examFullscreen();}
+document.addEventListener('visibilitychange',function(){if(document.hidden)examLeft('You switched to another tab or app.');});
+window.addEventListener('blur',function(){setTimeout(function(){if(EXAM.on&&!document.hasFocus())examLeft('You clicked outside the quiz window.');},300);});
+function examFsChange(){if(EXAM.on&&!document.fullscreenElement&&!document.webkitFullscreenElement)examLeft('You left full screen.');}
+document.addEventListener('fullscreenchange',examFsChange);document.addEventListener('webkitfullscreenchange',examFsChange);
+['copy','cut','paste','contextmenu','selectstart','dragstart'].forEach(function(t){
+  document.addEventListener(t,function(e){if(EXAM.on&&!(e.target&&(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA')&&t==='selectstart')){e.preventDefault();}},true);
+});
+document.addEventListener('keydown',function(e){
+  if(!EXAM.on)return;
+  const k=(e.key||'').toLowerCase();
+  if(e.key==='F12'||e.key==='PrintScreen'||((e.ctrlKey||e.metaKey)&&['c','x','v','a','f','g','p','s','u','o','h','j','k','l'].indexOf(k)!==-1)||
+     ((e.ctrlKey||e.metaKey)&&e.shiftKey&&['i','j','c'].indexOf(k)!==-1)){
+    e.preventDefault();e.stopPropagation();
+    if(e.key==='PrintScreen'&&navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText('').catch(function(){});
+  }
+},true);
+window.addEventListener('beforeprint',function(){if(EXAM.on)examLeft('You tried to print.');});
+window.addEventListener('beforeunload',function(e){if(EXAM.on){e.preventDefault();e.returnValue='';}});
+// Turn exam mode on when each kind of quiz starts, and off when it finishes.
+(function(){
+  const wrap=function(name,after){const orig=window[name];window[name]=function(){const r=orig.apply(this,arguments);after.apply(this,arguments);return r;};};
+  const before=function(name){const orig=window[name];window[name]=function(){examEnd();return orig.apply(this,arguments);};};
+  wrap('hqStart',function(){if(hqState&&hqState.name)examStart(document.getElementById('hq-question').closest('.acc'),function(){hqFinish();});});
+  wrap('sbarStart',function(){if(sbarQState.name)examStart(document.getElementById('sbar-quiz-wrap').closest('.acc'),function(){sbarResults();});});
+  wrap('gqStart',function(pfx){if(gqState[pfx]&&!gqState[pfx].done&&document.getElementById('gq-'+pfx+'-quiz').style.display==='block')
+    examStart(document.getElementById('gq-'+pfx+'-quiz').closest('.acc'),function(){gqFinish(pfx);});});
+  before('hqFinish');before('sbarResults');before('gqFinish');
+})();
+
 // ── Easier navigation: open at the top, Back button + links work, Expand/Collapse all, back-to-top ──
 function navTabBtn(id){return Array.from(document.querySelectorAll('.tb')).find(function(b){return (b.getAttribute('onclick')||'').indexOf("'"+id+"'")!==-1;});}
 function navTabAllowed(id){const b=navTabBtn(id);return !!b&&getComputedStyle(b).display!=='none'&&!!document.getElementById('panel-'+id);}
@@ -21343,7 +21446,7 @@ function navAddPanelTools(){
 }
 document.addEventListener('keydown',function(e){
   const t=e.target,typing=t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.tagName==='SELECT'||t.isContentEditable);
-  if(e.key==='/'&&!typing&&!e.ctrlKey&&!e.metaKey){e.preventDefault();const s=document.getElementById('si');s.focus();s.select();}
+  if(e.key==='/'&&!typing&&!e.ctrlKey&&!e.metaKey&&!EXAM.on){e.preventDefault();const s=document.getElementById('si');s.focus();s.select();}
   else if(e.key==='Escape'&&t&&t.id==='si'){clearS();t.blur();}
 });
 window.addEventListener('scroll',function(){const b=document.getElementById('to-top');if(b)b.classList.toggle('show',window.scrollY>600);},{passive:true});
@@ -21351,6 +21454,7 @@ window.addEventListener('resize',navSetBetaH);
 document.addEventListener('DOMContentLoaded',function(){
   navSetBetaH();
   navAddPanelTools();
+  document.body.insertAdjacentHTML('beforeend','<div id="exam-warn" role="alertdialog" aria-modal="true"><div class="box"></div></div>');
   document.body.insertAdjacentHTML('beforeend','<button id="to-top" type="button" title="Back to top" aria-label="Back to top" onclick="window.scrollTo({top:0,behavior:\'smooth\'})">↑</button>');
   // Open the tab in the link (e.g. #billing). Admin tabs appear only after the sign-in check, so try again then.
   if(location.hash&&!navOpenFromHash())setTimeout(navOpenFromHash,1500);
