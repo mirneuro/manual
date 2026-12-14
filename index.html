@@ -214,6 +214,11 @@ table.fml-plans tr:hover td{background:#f7fafc;}
 .qb-check{padding:8px 12px;border-radius:8px;line-height:1.45;}
 .qb-check.ok{background:#f0fdf4;color:#166534;} .qb-check.warn{background:#fffbeb;color:#92400e;border:1px solid #fde68a;} .qb-check.bad{background:#fef2f2;color:#991b1b;border:1px solid #fecaca;}
 .qb-editing{box-shadow:0 0 0 3px #fde68a;}
+/* Quiz Builder quizzes inside their department's dropdown */
+.dbq-dept-extra{margin-top:22px;padding-top:16px;border-top:2px dashed var(--border);}
+.dbq-dept-title{font-size:13px;font-weight:800;color:var(--primary);text-transform:uppercase;letter-spacing:.05em;margin-bottom:10px;}
+/* Admins don't take quizzes: no "My Quiz Results" for them */
+body.is-admin .tb[onclick*="'myresults'"],body.is-admin .ovc[onclick*="'myresults'"],body.is-admin .mr-link{display:none!important;}
 /* My Quiz Results */
 .mr-who{font-size:13px;color:var(--muted);margin-bottom:10px;}
 .mr-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px;}
@@ -17818,7 +17823,7 @@ document.addEventListener('DOMContentLoaded',function(){
     <div class="tags"><span class="tag">Front Desk</span><span class="tag">Medical Assistants</span><span class="tag">Schedulers</span><span class="tag">Referrals</span><span class="tag">Labs &amp; Imaging</span><span class="tag">Quality Improvement</span><span class="tag">Infusions</span><span class="tag">Billing</span><span class="tag">Prior Authorization</span><span class="tag">Care Management</span><span class="tag">Cognitive Assessment</span></div>
   </div>
 
-  <div class="al ai" style="margin-bottom:14px;cursor:pointer" onclick="swId('myresults')"><span class="al-icon">📈</span><span>Your scores are saved automatically. See them any time in <strong style="text-decoration:underline">My Quiz Results</strong>.</span></div>
+  <div class="al ai mr-link" style="margin-bottom:14px;cursor:pointer" onclick="swId('myresults')"><span class="al-icon">📈</span><span>Your scores are saved automatically. See them any time in <strong style="text-decoration:underline">My Quiz Results</strong>.</span></div>
 
   <!-- Front Desk QUIZ -->
   <div class="acc">
@@ -20911,7 +20916,7 @@ function qbSaveQuiz(status){
 // ── Published database quizzes in the Quiz Center ──
 function dbqBlock(pfx,quiz){
   const n=quiz.per_attempt>0&&quiz.per_attempt<quiz.questions.length?quiz.per_attempt:quiz.questions.length;
-  const dept=quiz.department?'<span class="badge bi">'+qbEsc(quiz.department)+'</span>':'';
+  const dept=''; // quizzes are shown inside their department's dropdown, so no department badge is needed
   return '<div class="acc dbq-acc">'+
     '<div class="ah" onclick="tog(this)"><div class="at"><div class="si ig">🎓</div>'+qbEsc(quiz.title)+' '+dept+'</div><span class="chev">▼</span></div>'+
     '<div class="ab">'+
@@ -20938,6 +20943,9 @@ function dbqBlock(pfx,quiz){
       '</div>'+
     '</div></div>';
 }
+// Department (as chosen in Quiz Builder) → the built-in quiz dropdown of that department in the Quiz Center.
+const DBQ_DEPT_QUIZ={'Front Desk':'fdq','Medical Assistants':'maq','Scheduling':'scq','Referrals & Records':'rfq','Labs & Imaging':'lbq',
+  'Quality Improvement':'qiq','Infusions':'ifq','Billing':'blq','Prior Authorization':'paq','Care Management':'cmq','Cognitive Assessment':'cgq'};
 function dbqLoad(){
   const box=document.getElementById('dbq-list');
   if(!box)return Promise.resolve();
@@ -20950,9 +20958,27 @@ function dbqLoad(){
     });
     if(Object.keys(busy).length)return;
     list.forEach(function(q){const p='dbq'+q.id;gqData[p]=gqBank[p]=q.questions;gqPerAttempt[p]=q.per_attempt||0;gqExtraTitles[p]=q.title;});
-    box.innerHTML=list.length?
-      '<div class="sub" style="margin-top:22px"><div class="sub-title">🆕 Additional Quizzes</div></div>'+list.map(function(q){return dbqBlock('dbq'+q.id,q);}).join(''):'';
-    box.querySelectorAll('input[id$="-name"]').forEach(authLockName);
+    // Each quiz goes into its department's dropdown: inside the built-in department quiz when there is one,
+    // otherwise in a dropdown of its own for that department.
+    document.querySelectorAll('.dbq-dept-extra,.dbq-more-badge').forEach(function(el){el.remove();});
+    const byDept={};
+    list.forEach(function(q){const d=q.department||'General / All Staff';(byDept[d]=byDept[d]||[]).push(q);});
+    let own='';
+    Object.keys(byDept).forEach(function(dept){
+      const qs=byDept[dept],blocks=qs.map(function(q){return dbqBlock('dbq'+q.id,q);}).join('');
+      const start=DBQ_DEPT_QUIZ[dept]&&document.getElementById('gq-'+DBQ_DEPT_QUIZ[dept]+'-start');
+      const acc=start&&start.closest('.acc');
+      if(acc){
+        acc.querySelector(':scope > .ab').insertAdjacentHTML('beforeend',
+          '<div class="dbq-dept-extra"><div class="dbq-dept-title">➕ More '+qbEsc(dept)+' quiz'+(qs.length===1?'':'zes')+'</div>'+blocks+'</div>');
+        acc.querySelector(':scope > .ah .at').insertAdjacentHTML('beforeend',' <span class="badge bi dbq-more-badge">+'+qs.length+' new</span>');
+      }else{
+        own+='<div class="acc"><div class="ah" onclick="tog(this)"><div class="at"><div class="si ig">🎓</div>'+qbEsc(dept)+' Quiz'+(qs.length===1?'':'zes')+
+          ' <span class="badge bi">'+qs.length+' quiz'+(qs.length===1?'':'zes')+'</span></div><span class="chev">▼</span></div><div class="ab"><div class="dbq-dept-extra" style="border:none;margin:0;padding:0">'+blocks+'</div></div></div>';
+      }
+    });
+    box.innerHTML=own;
+    document.querySelectorAll('.dbq-dept-extra input[id$="-name"]').forEach(authLockName);
   }).catch(function(){/* offline or no API — built-in quizzes still work */});
 }
 
@@ -21160,7 +21186,7 @@ function mrAllQuizzes(){
 function mrTime(d){try{return new Date(d).toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});}catch(e){return '';}}
 function myResultsLoad(){
   const box=document.getElementById('mr-body');
-  if(!box||!AUTH_USER)return;
+  if(!box||!AUTH_USER||authIsAdmin())return; // admins review everyone's results in the Quiz Results tab instead
   fetch('/api/quiz-results?mine=true',{credentials:'same-origin'}).then(function(r){
     if(!r.ok)throw new Error('Could not load your results right now. Please try again in a moment.');
     return r.json();
