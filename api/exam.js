@@ -7,15 +7,13 @@
 //   POST /api/exam?action=leave   { attempt, reason, force? }    → { warned } or { ended, result }
 //   POST /api/exam?action=finish  { attempt }                    → { result }
 //
-// quiz = a built-in quiz key (hipaa, sbar, fdq, maq, …) or dbq<ID> for a published Quiz Builder quiz of a
-// department that has no built-in quiz. Built-in department quizzes also draw from the published Quiz Builder
-// questions of their department (new questions first; see pickQuestions).
+// quiz = a built-in quiz key (hipaa, sbar, fdq, maq, …) or dbq<ID> for a published Quiz Builder quiz. The two are
+// kept apart: a built-in department quiz is only its own questions, and each published quiz is a quiz of its own.
 //
 // Rules: one attempt per person per quiz (an admin can allow another by deleting the result). Leaving the quiz
 // screen: the first time is a warning, the second time (or closing the page) ends the attempt. An attempt left
 // open (page closed before the browser could report it) is ended the next time the person tries to start it.
 
-import crypto from 'node:crypto';
 import { pool, getAuth, parseBody, parseId, cleanLine, withErrors } from './_lib.js';
 import { BANKS } from './_banks.js';
 
@@ -26,8 +24,6 @@ function shuffle(a, rnd = Math.random) {
   for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
   return a;
 }
-function seeded(seed) { let s = seed >>> 0 || 1; return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; }
-function hash(str) { return crypto.createHash('sha256').update(str).digest().readUInt32BE(0); }
 
 /** Shuffles the options of each question and moves the answer index with them. */
 function mixOptions(list) {
@@ -39,43 +35,16 @@ function mixOptions(list) {
   });
 }
 
-async function publishedQuestions(department) {
-  const { rows } = await pool.query(
-    `SELECT questions FROM quizzes WHERE status = 'published' AND department = $1 ORDER BY id`, [department]);
-  return rows.flatMap((r) => (Array.isArray(r.questions) ? r.questions : []));
-}
-
-const DEPT_KEYS = Object.fromEntries(Object.entries(BANKS).filter(([, b]) => b.department).map(([k, b]) => [b.department, k]));
-
-/**
- * The questions for a new attempt: { title, questions } or { error, status }.
- * Built-in department quiz: as many questions as the built-in bank has (20). Quiz Builder questions of that
- * department come first: with at least 20 of them the attempt is all new questions and people get different
- * sets (rotating by user id) so every new question gets used; with fewer, all of them plus random built-in ones.
- */
-async function pickQuestions(key, userId) {
+/** The questions for a new attempt: { title, questions } or { error, status }. */
+async function pickQuestions(key) {
   const bank = BANKS[key];
-  if (bank) {
-    const base = bank.questions;
-    if (!bank.department) return { title: bank.title, questions: shuffle(base.slice()) };
-    const ai = await publishedQuestions(bank.department);
-    const size = base.length;
-    let pick;
-    if (ai.length < size) pick = ai.concat(shuffle(base.slice()).slice(0, size - ai.length));
-    else {
-      const order = shuffle(ai.slice(), seeded(hash(ai.map((q) => q.q).join('|'))));
-      const sets = Math.ceil(order.length / size), start = (Number(userId) % sets) * size;
-      pick = Array.from({ length: size }, (_, i) => order[(start + i) % order.length]);
-    }
-    return { title: bank.title, questions: shuffle(pick) };
-  }
+  if (bank) return { title: bank.title, questions: shuffle(bank.questions.slice()) };
   const m = /^dbq(\d+)$/.exec(key);
   if (!m) return { error: 'Unknown quiz.', status: 404 };
   const { rows } = await pool.query(
     `SELECT title, department, questions, per_attempt FROM quizzes WHERE id = $1 AND status = 'published'`, [parseId(m[1])]);
   const q = rows[0];
   if (!q || !q.questions.length) return { error: 'This quiz is not available.', status: 404 };
-  if (DEPT_KEYS[q.department]) return { error: 'These questions are part of the department quiz.', status: 400 };
   const all = shuffle(q.questions.slice());
   const n = q.per_attempt > 0 && q.per_attempt < all.length ? q.per_attempt : all.length;
   return { title: q.title, questions: all.slice(0, n) };
@@ -122,7 +91,7 @@ export default function handler(req, res) {
 
     if (action === 'start') {
       const key = cleanLine(body.quiz, 40);
-      const picked = await pickQuestions(key, user.id);
+      const picked = await pickQuestions(key);
       if (picked.error) return res.status(picked.status).json({ error: picked.error });
       if (role === 'admin') { // admins can try quizzes as often as they like; their tries are not kept
         await pool.query('DELETE FROM quiz_results WHERE attempt_id IN (SELECT id FROM exam_attempts WHERE user_id = $1 AND quiz_key = $2)', [user.id, key]);
