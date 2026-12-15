@@ -356,6 +356,7 @@ body:not(.is-admin) .ovc[onclick*="'results'"],body:not(.is-admin) .ovc[onclick*
   <button class="tb" onclick="sw('ck',this)">✅ Daily Checklists</button>
   <button class="tb" onclick="sw('hipaa',this)">🔐 HIPAA &amp; Privacy</button>
   <button class="tb" onclick="sw('billing',this)">💵 Billing</button>
+  <button class="tb" onclick="sw('ndc',this)">🏷️ NDC Documentation</button>
   <button class="tb" onclick="sw('pa',this)">📝 Prior Authorization</button>
   <button class="tb" onclick="sw('cm',this)">🫀 Care Management</button>
   <button class="tb" onclick="sw('cog',this)">🧠 Cognitive Assessment</button>
@@ -403,6 +404,7 @@ body:not(.is-admin) .ovc[onclick*="'results'"],body:not(.is-admin) .ovc[onclick*
     <div class="ovc" onclick="swId('ck')"><div class="oi">✅</div><div class="ot">Daily Checklists</div><div class="os">Interactive MA & Front Desk</div></div>
     <div class="ovc" onclick="swId('hipaa')"><div class="oi">🔐</div><div class="ot">HIPAA & Privacy</div><div class="os">PHI · Breach · Penalties · All Staff</div></div>
     <div class="ovc" onclick="swId('billing')"><div class="oi">💵</div><div class="ot">Billing</div><div class="os">Claim Submission · Codes · Modifiers</div></div>
+    <div class="ovc" onclick="swId('ndc')"><div class="oi">🏷️</div><div class="ot">NDC Documentation</div><div class="os">Drug Codes · JW/JZ Modifiers · Vial Tracking</div></div>
     <div class="ovc" onclick="swId('pa')"><div class="oi">📝</div><div class="ot">Prior Authorization</div><div class="os">Workflows · Payers · Appeals</div></div>
     <div class="ovc" onclick="swId('cm')"><div class="oi">🫀</div><div class="ot">Care Management</div><div class="os">CCM · PCM · RPM · BHI</div></div>
     <div class="ovc" onclick="swId('cog')"><div class="oi">🧠</div><div class="ot">Cognitive Assessment</div><div class="os">CA Workflow · Insurance Rules · Prior Auth</div></div>
@@ -1964,6 +1966,82 @@ body:not(.is-admin) .ovc[onclick*="'results'"],body:not(.is-admin) .ovc[onclick*
         <li>If a patient cannot complete setup at the time of their visit, document the barrier and schedule a follow-up to resolve it</li>
         <li>Portal enrollment rate is a monitored metric — each front desk employee's ability to enroll patients reflects directly on their performance</li>
       </ul>
+    </div>
+  </div>
+
+  <!-- ── Front Desk Essentials (Nov–Dec 2026 Updates) ── -->
+  <div class="acc-wrap">
+    <div class="acc-hdr open" onclick="tog(this)" style="border-left:5px solid #1e3a5f">
+      <span>🏥 Front Desk Essentials — Every Visit Checklist (Nov–Dec 2026 Updates)</span><span class="acc-arr">▼</span>
+    </div>
+    <div class="acc-body" style="display:block">
+
+      <div style="font-weight:700;color:#1e3a5f;margin-bottom:8px;font-size:14px">At Every Visit</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px;margin-bottom:14px">
+        <div style="background:#eff6ff;border-radius:8px;padding:10px 13px;border-left:3px solid #2563eb;font-size:13.5px">📋 Check the insurance card and <strong>update the system</strong> if anything changed</div>
+        <div style="background:#eff6ff;border-radius:8px;padding:10px 13px;border-left:3px solid #2563eb;font-size:13.5px">📄 Check the financial hardship form in the EHR — if missing or out of date, <strong>get a new signature</strong></div>
+        <div style="background:#eff6ff;border-radius:8px;padding:10px 13px;border-left:3px solid #2563eb;font-size:13.5px">👤 Verify demographics: visit reason, prior reports, history, next of kin, guarantor</div>
+        <div style="background:#eff6ff;border-radius:8px;padding:10px 13px;border-left:3px solid #2563eb;font-size:13.5px">💬 Record every patient conversation in the <strong>communication section</strong> as it happens</div>
+        <div style="background:#eff6ff;border-radius:8px;padding:10px 13px;border-left:3px solid #2563eb;font-size:13.5px">📊 Fill in the KPI sheet (tasks, balances, collectibles, forms) even on busy days</div>
+      </div>
+
+      <div style="font-weight:700;color:#1e3a5f;margin-bottom:8px;font-size:14px">New Patients — Collect Before They Leave</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin-bottom:14px">
+        <div style="background:#f0fdf4;border-radius:8px;padding:10px 13px;border-left:3px solid #16a34a;font-size:13.5px">✅ Signed insurance card copy</div>
+        <div style="background:#f0fdf4;border-radius:8px;padding:10px 13px;border-left:3px solid #16a34a;font-size:13.5px">✅ New patient intake form</div>
+        <div style="background:#f0fdf4;border-radius:8px;padding:10px 13px;border-left:3px solid #16a34a;font-size:13.5px">✅ HIPAA form</div>
+        <div style="background:#f0fdf4;border-radius:8px;padding:10px 13px;border-left:3px solid #16a34a;font-size:13.5px">✅ Photo ID and photo</div>
+        <div style="background:#f0fdf4;border-radius:8px;padding:10px 13px;border-left:3px solid #16a34a;font-size:13.5px">✅ Pharmacy details</div>
+        <div style="background:#f0fdf4;border-radius:8px;padding:10px 13px;border-left:3px solid #16a34a;font-size:13.5px">✅ Patient portal activated and explained</div>
+      </div>
+      <div style="background:#fef3c7;border-radius:8px;padding:10px 13px;border-left:4px solid #d97706;font-size:13.5px;margin-bottom:14px">
+        📱 If you used a personal phone for photos, <strong>delete them immediately</strong> after upload.
+      </div>
+
+      <div style="font-weight:700;color:#1e3a5f;margin-bottom:8px;font-size:14px">Orders, Referrals &amp; Paperwork</div>
+      <ul style="margin:0 0 14px;padding-left:20px;font-size:13.5px;color:#374151;line-height:1.75">
+        <li>Hand lab and imaging orders to the patient at checkout, or mail on request; patients can also print from the portal</li>
+        <li>Double-check for missed labs or referrals before the patient leaves</li>
+        <li>Before sending a referral, <strong>call the receiving facility</strong> to confirm the physician is still practicing — Google and NPI searches aren't reliable for retirements</li>
+        <li><strong>FMLA / disability forms:</strong> Tell patient about the $15 form fee → scan into chart → attach to provider's MA → notify patient when done → log on forms spreadsheet</li>
+      </ul>
+
+      <div style="font-weight:700;color:#1e3a5f;margin-bottom:8px;font-size:14px">CCM Consent Forms</div>
+      <ul style="margin:0;padding-left:20px;font-size:13.5px;color:#374151;line-height:1.75">
+        <li>Patient signs in person; the provider can explain the program if asked</li>
+        <li>Patient signs <strong>only</strong> — do not add a date (keep the original verbal consent date)</li>
+        <li>Log the form under CCM and assign it to the CCM team</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ── Medicare Coverage Basics ── -->
+  <div class="acc-wrap">
+    <div class="acc-hdr" onclick="tog(this)" style="border-left:5px solid #2563eb">
+      <span>💳 Medicare Coverage Basics (Nov 2026)</span><span class="acc-arr">▶</span>
+    </div>
+    <div class="acc-body">
+      <div style="overflow-x:auto;margin-bottom:12px">
+        <table style="width:100%;border-collapse:collapse;font-size:13.5px">
+          <thead>
+            <tr style="background:#1e3a5f;color:#fff">
+              <th style="padding:9px 12px;text-align:left;border:1px solid #3b82f6">Coverage Type</th>
+              <th style="padding:9px 12px;text-align:left;border:1px solid #3b82f6">Patient Responsibility</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr style="background:#eff6ff"><td style="padding:9px 12px;border:1px solid #bfdbfe;font-weight:600">Medicare only</td><td style="padding:9px 12px;border:1px solid #bfdbfe">20% coinsurance</td></tr>
+            <tr><td style="padding:9px 12px;border:1px solid #bfdbfe;font-weight:600">Medicare + secondary plan</td><td style="padding:9px 12px;border:1px solid #bfdbfe">Usually fully covered</td></tr>
+            <tr style="background:#eff6ff"><td style="padding:9px 12px;border:1px solid #bfdbfe;font-weight:600">Supplement Plan F</td><td style="padding:9px 12px;border:1px solid #bfdbfe">Covers deductibles and coinsurance</td></tr>
+            <tr><td style="padding:9px 12px;border:1px solid #bfdbfe;font-weight:600">Supplement Plan G</td><td style="padding:9px 12px;border:1px solid #bfdbfe">Covers Part B coinsurance; patient pays the Part B deductible</td></tr>
+            <tr style="background:#eff6ff"><td style="padding:9px 12px;border:1px solid #bfdbfe;font-weight:600">Supplement Plan N</td><td style="padding:9px 12px;border:1px solid #bfdbfe">Patient pays the Part B deductible and small copays (~$20 copay)</td></tr>
+            <tr><td style="padding:9px 12px;border:1px solid #bfdbfe;font-weight:600">Medicare Advantage (e.g. Humana)</td><td style="padding:9px 12px;border:1px solid #bfdbfe">Advantage plan is primary; Medicare is listed for information only</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div style="background:#fef3c7;border-radius:8px;padding:10px 14px;border-left:4px solid #d97706;font-size:13.5px">
+        ⚠️ <strong>Check:</strong> Plan N — confirm the exact coinsurance structure with billing. The Advantage plan is always primary; never bill Medicare as primary when a patient has Medicare Advantage.
+      </div>
     </div>
   </div>
 
@@ -4956,6 +5034,269 @@ body:not(.is-admin) .ovc[onclick*="'results'"],body:not(.is-admin) .ovc[onclick*
         </ul>
       </div>
       <div class="al ac" style="margin-top:10px"><span class="al-icon">🚫</span><span>Every pending PAP application must have: a named owner, current status, next action required, and a follow-up date. Applications submitted without tracking are unacceptable — they get lost.</span></div>
+    </div>
+  </div>
+
+  <!-- ── Allergy Documentation ── -->
+  <div class="acc-wrap">
+    <div class="acc-hdr open" onclick="tog(this)" style="border-left:5px solid #dc2626">
+      <span>🤧 Allergy Documentation — Required at Every Visit (Dec 2026)</span><span class="acc-arr">▼</span>
+    </div>
+    <div class="acc-body" style="display:block">
+      <div style="background:#fef2f2;border-radius:8px;padding:12px 16px;border-left:4px solid #dc2626;margin-bottom:12px;font-size:14px">
+        🚨 Ask <strong>every patient, every visit</strong> about medication, food, insect and latex allergies. <strong>Never mark "no known allergies" without asking directly.</strong>
+      </div>
+
+      <div style="font-weight:700;color:#374151;margin-bottom:8px;font-size:14px">For each allergy, record ALL THREE:</div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px">
+        <div style="background:#fff1f2;border-radius:8px;padding:12px 14px;border-top:3px solid #dc2626;text-align:center;font-size:13.5px"><strong>Allergen</strong><br><span style="color:#6b7280">The drug or substance</span></div>
+        <div style="background:#fff1f2;border-radius:8px;padding:12px 14px;border-top:3px solid #dc2626;text-align:center;font-size:13.5px"><strong>Reaction</strong><br><span style="color:#6b7280">e.g. palpitations, rash, hives, cough</span></div>
+        <div style="background:#fff1f2;border-radius:8px;padding:12px 14px;border-top:3px solid #dc2626;text-align:center;font-size:13.5px"><strong>Severity</strong><br><span style="color:#6b7280">Mild / Moderate / Severe</span></div>
+      </div>
+
+      <div style="font-weight:700;color:#374151;margin-bottom:8px;font-size:14px">Where it goes</div>
+      <p style="font-size:14px;color:#374151;margin-bottom:10px">When a patient stopped a drug because of a reaction, record it in <strong>three places</strong>: the communication section, the chart, and the allergy section at the top right of the patient profile. MAs, front desk, cognitive staff, medical records and schedulers all share this responsibility. Charts are updated before procedures.</p>
+
+      <div style="font-weight:700;color:#374151;margin-bottom:8px;font-size:14px">Look for Clues</div>
+      <ul style="margin:0 0 12px;padding-left:20px;font-size:14px;color:#374151;line-height:1.75">
+        <li>Old prescriptions may point to allergies the chart is missing</li>
+        <li>An EpiPen on the medication list, or in the patient's bag, means ask about bee stings or peanuts</li>
+      </ul>
+
+      <div style="background:#fef9c3;border-radius:8px;padding:12px 14px;border-left:4px solid #ca8a04;font-size:13.5px;margin-bottom:10px">
+        <strong>Example:</strong> A Botox patient's chart said no drug allergies. On questioning, she carried an EpiPen for bee stings and had hives from penicillin.
+      </div>
+      <div style="background:#fef2f2;border-radius:8px;padding:10px 14px;border-left:4px solid #dc2626;font-size:13.5px">
+        ⚠️ <em>"An inaccurate allergy record is worse than none — it gives false reassurance."</em>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Medication List Accuracy ── -->
+  <div class="acc-wrap">
+    <div class="acc-hdr open" onclick="tog(this)" style="border-left:5px solid #7c3aed">
+      <span>💊 Medication List Accuracy — Every Visit (Dec 2026)</span><span class="acc-arr">▼</span>
+    </div>
+    <div class="acc-body" style="display:block">
+      <div style="background:#fdf4ff;border-radius:8px;padding:12px 14px;border-left:4px solid #7c3aed;margin-bottom:12px;font-size:14px">
+        Verify every active medication's <strong>dose and frequency</strong> against pharmacy records or the patient's bottles at every visit. Do not rely on "no changes since last time."
+      </div>
+
+      <div style="font-weight:700;color:#374151;margin-bottom:8px;font-size:14px">Common Errors and the Fix</div>
+      <div style="overflow-x:auto;margin-bottom:14px">
+        <table style="width:100%;border-collapse:collapse;font-size:13px">
+          <thead>
+            <tr style="background:#4c1d95;color:#fff">
+              <th style="padding:9px 12px;text-align:left;border:1px solid #7c3aed">Error</th>
+              <th style="padding:9px 12px;text-align:left;border:1px solid #7c3aed">Example</th>
+              <th style="padding:9px 12px;text-align:left;border:1px solid #7c3aed">Do Instead</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr style="background:#faf5ff"><td style="padding:9px 12px;border:1px solid #d8b4fe;font-weight:600">Vague custom entry</td><td style="padding:9px 12px;border:1px solid #d8b4fe">"GLP-1 injection"</td><td style="padding:9px 12px;border:1px solid #d8b4fe">Enter actual drug: Trulicity, Ozempic</td></tr>
+            <tr><td style="padding:9px 12px;border:1px solid #d8b4fe;font-weight:600">Brand and generic as two drugs</td><td style="padding:9px 12px;border:1px solid #d8b4fe">Sinemet + carbidopa-levodopa; Concerta + methylphenidate; Maxalt + rizatriptan</td><td style="padding:9px 12px;border:1px solid #d8b4fe">One entry, one dose and frequency</td></tr>
+            <tr style="background:#faf5ff"><td style="padding:9px 12px;border:1px solid #d8b4fe;font-weight:600">Wrong dose or frequency</td><td style="padding:9px 12px;border:1px solid #d8b4fe">Chart says 25/100 b.i.d., bottle says three times a day</td><td style="padding:9px 12px;border:1px solid #d8b4fe">Confirm with the bottle or pharmacy and correct it</td></tr>
+            <tr><td style="padding:9px 12px;border:1px solid #d8b4fe;font-weight:600">Old titration steps left active</td><td style="padding:9px 12px;border:1px solid #d8b4fe">Lamotrigine 25 mg still listed after reaching 50 mg daily</td><td style="padding:9px 12px;border:1px solid #d8b4fe">Remove completed steps once maintenance dose is reached</td></tr>
+            <tr style="background:#faf5ff"><td style="padding:9px 12px;border:1px solid #d8b4fe;font-weight:600">Previous therapy left active</td><td style="padding:9px 12px;border:1px solid #d8b4fe">Tysabri or Kesimpta still active after switching to Ocrevus</td><td style="padding:9px 12px;border:1px solid #d8b4fe">Mark the old drug inactive</td></tr>
+            <tr><td style="padding:9px 12px;border:1px solid #d8b4fe;font-weight:600">Missing medication</td><td style="padding:9px 12px;border:1px solid #d8b4fe">Patient takes a drug not on the list</td><td style="padding:9px 12px;border:1px solid #d8b4fe">Add it after confirming</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div style="background:#fdf4ff;border-radius:8px;padding:12px 14px;border-left:4px solid #7c3aed;font-size:13.5px">
+        <ul style="margin:0;padding-left:18px;line-height:1.75">
+          <li>Never guess a spelling or create a custom entry for a drug you can't verify — ask a supervisor, MA or provider</li>
+          <li>A patient saying they "have been on" a drug is <strong>not proof of an active prior authorization</strong> — check the chart</li>
+          <li>Titration errors disrupt plans (lamotrigine builds from 25 mg to 100 mg b.i.d.) and can lead to adverse events and ER visits</li>
+          <li>Front desk, MAs, triage and providers can all catch and fix discrepancies</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Document Uploads & Encounter Rules ── -->
+  <div class="acc-wrap">
+    <div class="acc-hdr" onclick="tog(this)" style="border-left:5px solid #0369a1">
+      <span>📁 Document Uploads &amp; Encounter Rules (Dec 2026)</span><span class="acc-arr">▶</span>
+    </div>
+    <div class="acc-body">
+      <div style="font-weight:700;color:#0369a1;font-size:14px;margin-bottom:8px">Approved Upload Folders</div>
+      <div style="background:#eff6ff;border-radius:8px;padding:12px 14px;margin-bottom:12px;font-size:13.5px;color:#374151">
+        Consultations · Hospital records · Labs · Imaging records · Procedures · Administrative records · Patient education records · <strong>Miscellaneous</strong> (for anything else).<br><br>
+        Use the <strong>single master folders</strong> (outgoings, forms, labs). A missing "s" or slightly different name creates a duplicate folder. <strong>Never create new folders or subfolders.</strong>
+      </div>
+
+      <div style="font-weight:700;color:#0369a1;font-size:14px;margin-bottom:8px">Five-Step Upload Check</div>
+      <div style="display:flex;flex-direction:column;gap:7px;margin-bottom:14px">
+        <div style="display:flex;gap:10px;align-items:flex-start;background:#eff6ff;border-radius:8px;padding:9px 12px;font-size:13.5px"><div style="background:#0369a1;color:#fff;border-radius:50%;width:22px;height:22px;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0;font-size:11px">1</div>Create the document in the patient's profile</div>
+        <div style="display:flex;gap:10px;align-items:flex-start;background:#eff6ff;border-radius:8px;padding:9px 12px;font-size:13.5px"><div style="background:#0369a1;color:#fff;border-radius:50%;width:22px;height:22px;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0;font-size:11px">2</div>Select the correct folder and subtype</div>
+        <div style="display:flex;gap:10px;align-items:flex-start;background:#fef3c7;border-radius:8px;padding:9px 12px;font-size:13.5px;border-left:3px solid #d97706"><div style="background:#d97706;color:#fff;border-radius:50%;width:22px;height:22px;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0;font-size:11px">3</div>Enter the <strong>accurate date of service</strong> — the upload tool fills in today's date by default. A hospital stay Dec 20–23 gets both dates.</div>
+        <div style="display:flex;gap:10px;align-items:flex-start;background:#eff6ff;border-radius:8px;padding:9px 12px;font-size:13.5px"><div style="background:#0369a1;color:#fff;border-radius:50%;width:22px;height:22px;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0;font-size:11px">4</div>Notify the MA or provider of any abnormal finding</div>
+        <div style="display:flex;gap:10px;align-items:flex-start;background:#eff6ff;border-radius:8px;padding:9px 12px;font-size:13.5px"><div style="background:#0369a1;color:#fff;border-radius:50%;width:22px;height:22px;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0;font-size:11px">5</div>Sign and save, or assign a task</div>
+      </div>
+      <div style="background:#eff6ff;border-radius:8px;padding:11px 14px;border-left:3px solid #0369a1;font-size:13px;margin-bottom:14px">
+        Tips: Subtitle by source (urgent care visit, PCP note, hospitalization, ER-to-discharge). Outgoing faxes (FMLA, disability, referrals) go under <em>outgoings</em> with a comment. Correct dates matter most for legal documents (subpoenas). Send unknown document types to senior MA (Shahzaib Atta or Ayesha Javed).
+      </div>
+
+      <div style="font-weight:700;color:#0369a1;font-size:14px;margin-bottom:8px">Encounter Rules</div>
+      <ul style="margin:0;padding-left:20px;font-size:13.5px;color:#374151;line-height:1.8">
+        <li><strong>MAs and VMAs</strong> open encounters — front desk staff no longer do</li>
+        <li>Open <strong>one encounter per visit, before the patient is seen</strong>; date and type must match the appointment</li>
+        <li>If the encounter isn't open yet, front desk writes vitals on a notepad or posts in VMA chat — <strong>never open a second encounter just for vitals</strong></li>
+        <li>Telehealth appointment → <strong>telehealth encounter</strong>, never office visit (billing and audit risk; confirm patient's state and location)</li>
+        <li>Pick the specific subtype (follow-up, Botox injection, trigger point injection) — not generic office visit</li>
+        <li>Refresh the screen before creating or editing; don't change check-in times; leave appointments unsigned until visit is complete</li>
+        <li>Before you leave: close open tasks and hand unfinished work to a named person in writing</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ── MS DMT Safety ── -->
+  <div class="acc-wrap">
+    <div class="acc-hdr open" onclick="tog(this)" style="border-left:5px solid #1e3a5f">
+      <span>💊 MS Disease-Modifying Therapy (DMT) Safety Monitoring</span><span class="acc-arr">▼</span>
+    </div>
+    <div class="acc-body" style="display:block">
+      <p>MS patients on a disease-modifying therapy need CBC and CMP labs every 3 months and an authorization check before each monthly refill. Skipping them can lead to dangerous drops in lymphocyte counts, ER visits or ICU stays.</p>
+      <div style="overflow-x:auto;margin:12px 0">
+        <table style="width:100%;border-collapse:collapse;font-size:13px">
+          <thead>
+            <tr style="background:#1e3a5f;color:#fff">
+              <th style="padding:9px 12px;text-align:left;border:1px solid #334d6e">Drug</th>
+              <th style="padding:9px 12px;text-align:left;border:1px solid #334d6e">Baseline Labs</th>
+              <th style="padding:9px 12px;text-align:left;border:1px solid #334d6e">Repeat Interval</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr style="background:#eff6ff"><td style="padding:9px 12px;border:1px solid #bfdbfe;font-weight:600">Gilenya</td><td style="padding:9px 12px;border:1px solid #bfdbfe">CBC, CMP, varicella zoster antibodies</td><td style="padding:9px 12px;border:1px solid #bfdbfe">CBC, CMP every 3 months</td></tr>
+            <tr><td style="padding:9px 12px;border:1px solid #bfdbfe;font-weight:600">Kesimpta</td><td style="padding:9px 12px;border:1px solid #bfdbfe">CBC, CMP, liver function, quantitative serum IgG, QuantiFERON, varicella zoster, hepatitis screen</td><td style="padding:9px 12px;border:1px solid #bfdbfe">Per provider</td></tr>
+            <tr style="background:#eff6ff"><td style="padding:9px 12px;border:1px solid #bfdbfe;font-weight:600">Aubagio</td><td style="padding:9px 12px;border:1px solid #bfdbfe">CBC, CMP, QuantiFERON-TB</td><td style="padding:9px 12px;border:1px solid #bfdbfe">CBC, CMP every 6 months</td></tr>
+            <tr><td style="padding:9px 12px;border:1px solid #bfdbfe;font-weight:600">Mavenclad</td><td style="padding:9px 12px;border:1px solid #bfdbfe">CBC, CMP</td><td style="padding:9px 12px;border:1px solid #bfdbfe">Every 3 months</td></tr>
+            <tr style="background:#eff6ff"><td style="padding:9px 12px;border:1px solid #bfdbfe;font-weight:600">Ocrevus</td><td style="padding:9px 12px;border:1px solid #bfdbfe">CBC, CMP, varicella zoster, hepatitis B and C, immunoglobulin levels</td><td style="padding:9px 12px;border:1px solid #bfdbfe">CBC, CMP every 3 months</td></tr>
+            <tr><td style="padding:9px 12px;border:1px solid #bfdbfe;font-weight:600">Tysabri</td><td style="padding:9px 12px;border:1px solid #bfdbfe">CBC, CMP, JC virus antibodies</td><td style="padding:9px 12px;border:1px solid #bfdbfe">Same panel every 6 months</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin:12px 0">
+        <div style="background:#fef3c7;border-radius:8px;padding:12px 14px;border-left:3px solid #d97706;font-size:13px">⏰ <strong>Ocrevus</strong> is infused every 6 months — follow up 3–5 months ahead so abnormal labs can be dealt with before the infusion date</div>
+        <div style="background:#fef3c7;border-radius:8px;padding:12px 14px;border-left:3px solid #d97706;font-size:13px">🏥 <strong>Insurers require hepatitis B labs</strong> before approving Ocrevus</div>
+        <div style="background:#fef2f2;border-radius:8px;padding:12px 14px;border-left:3px solid #dc2626;font-size:13px">📋 Confirm prior authorization in the chart and with the infusion center — <strong>not from what the patient says</strong></div>
+        <div style="background:#fef2f2;border-radius:8px;padding:12px 14px;border-left:3px solid #dc2626;font-size:13px">🔄 When a patient switches therapy, <strong>mark the old drug inactive</strong></div>
+      </div>
+      <div style="background:#fef9c3;border-radius:8px;padding:10px 14px;border-left:3px solid #ca8a04;font-size:13px">⚠️ <strong>Check:</strong> confirm repeat intervals against the practice manual. The notes give 3 months for most drugs, which may be stricter than the drug labels.</div>
+    </div>
+  </div>
+
+  <!-- ── Abnormal Results & GFR ── -->
+  <div class="acc-wrap">
+    <div class="acc-hdr open" onclick="tog(this)" style="border-left:5px solid #0d4f3c">
+      <span>🔬 Abnormal Results Workflow & GFR Interpretation</span><span class="acc-arr">▼</span>
+    </div>
+    <div class="acc-body" style="display:block">
+      <p><strong>No abnormal result goes into the chart without the provider's documented input.</strong> Every imaging or lab report follows this path:</p>
+      <div style="display:flex;flex-direction:column;gap:8px;margin:12px 0">
+        <div style="display:flex;gap:12px;align-items:flex-start;background:#f0fdf4;border-radius:8px;padding:11px 14px">
+          <div style="background:#16a34a;color:#fff;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0;font-size:13px">1</div>
+          <div style="font-size:14px"><strong>Received</strong> — by fax, portal or interface</div>
+        </div>
+        <div style="display:flex;gap:12px;align-items:flex-start;background:#f0fdf4;border-radius:8px;padding:11px 14px">
+          <div style="background:#16a34a;color:#fff;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0;font-size:13px">2</div>
+          <div style="font-size:14px"><strong>Screened</strong> — MA reads the impression for abnormal or critical findings</div>
+        </div>
+        <div style="display:flex;gap:12px;align-items:flex-start;background:#fef3c7;border-radius:8px;padding:11px 14px;border-left:3px solid #d97706">
+          <div style="background:#d97706;color:#fff;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0;font-size:13px">3</div>
+          <div style="font-size:14px"><strong>Provider review</strong> — abnormal = same day; critical = right away. Assign to MA or text provider. <em>Signing the document alone is not enough.</em></div>
+        </div>
+        <div style="display:flex;gap:12px;align-items:flex-start;background:#fef3c7;border-radius:8px;padding:11px 14px;border-left:3px solid #d97706">
+          <div style="background:#d97706;color:#fff;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0;font-size:13px">4</div>
+          <div style="font-size:14px"><strong>Input charted</strong> — who reviewed it, when, and what they decided</div>
+        </div>
+        <div style="display:flex;gap:12px;align-items:flex-start;background:#f0fdf4;border-radius:8px;padding:11px 14px">
+          <div style="background:#16a34a;color:#fff;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0;font-size:13px">5</div>
+          <div style="font-size:14px"><strong>Acted and filed</strong> — referral placed, patient notified, follow-up booked, then report annotated and scanned</div>
+        </div>
+      </div>
+      <div style="background:#fef2f2;border-radius:8px;padding:11px 14px;border-left:4px solid #dc2626;margin:10px 0;font-size:14px">
+        🚫 A result discussed out loud but not charted looks as if it was never reviewed — a patient-safety risk and a liability gap. <strong>A hallway conversation is not documentation.</strong>
+      </div>
+      <div style="margin-top:16px;font-weight:600;color:#0d4f3c;font-size:14px;margin-bottom:8px">🩸 Kidney Function (GFR) — Read creatinine, BUN and GFR together</div>
+      <div style="overflow-x:auto">
+        <table style="width:100%;border-collapse:collapse;font-size:13px">
+          <thead>
+            <tr style="background:#0d4f3c;color:#fff">
+              <th style="padding:9px 12px;text-align:left;border:1px solid #166534">GFR</th>
+              <th style="padding:9px 12px;text-align:left;border:1px solid #166534">Meaning</th>
+              <th style="padding:9px 12px;text-align:left;border:1px solid #166534">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr style="background:#f0fdf4"><td style="padding:9px 12px;border:1px solid #bbf7d0;font-weight:600">&gt; 60</td><td style="padding:9px 12px;border:1px solid #bbf7d0">Normal</td><td style="padding:9px 12px;border:1px solid #bbf7d0">None</td></tr>
+            <tr><td style="padding:9px 12px;border:1px solid #bbf7d0;font-weight:600">~ 40</td><td style="padding:9px 12px;border:1px solid #bbf7d0">Reduced</td><td style="padding:9px 12px;border:1px solid #bbf7d0;color:#b45309;font-weight:600">Discuss with provider right away</td></tr>
+            <tr style="background:#fff7ed"><td style="padding:9px 12px;border:1px solid #fed7aa;font-weight:600">18</td><td style="padding:9px 12px;border:1px solid #fed7aa">Critically low — close to dialysis</td><td style="padding:9px 12px;border:1px solid #fed7aa;color:#9a3412;font-weight:600">Urgent: provider and patient discussion, documented</td></tr>
+            <tr style="background:#fef2f2"><td style="padding:9px 12px;border:1px solid #fecaca;font-weight:600">15</td><td style="padding:9px 12px;border:1px solid #fecaca">Dialysis range</td><td style="padding:9px 12px;border:1px solid #fecaca;color:#991b1b;font-weight:600">Escalate immediately</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div style="background:#eff6ff;border-radius:8px;padding:10px 14px;border-left:3px solid #2563eb;margin-top:10px;font-size:13px">Some drugs (such as gabapentin) can worsen kidney function — the neurology team watches these labs closely. Staff are <strong>never reprimanded</strong> for flagging a lab that looks unusual, even if they need guidance on it.</div>
+    </div>
+  </div>
+
+  <!-- ── Coding & Charting for MAs ── -->
+  <div class="acc-wrap">
+    <div class="acc-hdr open" onclick="tog(this)" style="border-left:5px solid #4c1d95">
+      <span>📋 Coding & Charting — MA Responsibilities Before Provider Signs</span><span class="acc-arr">▼</span>
+    </div>
+    <div class="acc-body" style="display:block">
+      <p>Every charge must match the provider's documentation for today's visit. Billing a service that wasn't done is a false claim. A provider who signs an inaccurate chart puts their license at risk.</p>
+      <div style="display:flex;flex-direction:column;gap:8px;margin:12px 0">
+        <div style="display:flex;gap:12px;align-items:flex-start;background:#f5f3ff;border-radius:8px;padding:11px 14px">
+          <div style="background:#7c3aed;color:#fff;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0;font-size:13px">1</div>
+          <div style="font-size:14px">Chart from <strong>today's visit only</strong> — don't copy the last note without removing procedures, drug doses and codes that didn't happen today; delete unused procedure templates</div>
+        </div>
+        <div style="display:flex;gap:12px;align-items:flex-start;background:#f5f3ff;border-radius:8px;padding:11px 14px">
+          <div style="background:#7c3aed;color:#fff;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0;font-size:13px">2</div>
+          <div style="font-size:14px">Read the provider's note and <strong>add every new diagnosis</strong> to the problem list and the encounter</div>
+        </div>
+        <div style="display:flex;gap:12px;align-items:flex-start;background:#f5f3ff;border-radius:8px;padding:11px 14px">
+          <div style="background:#7c3aed;color:#fff;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0;font-size:13px">3</div>
+          <div style="font-size:14px">Check that <strong>J-code units match what was injected</strong> and ICD-10 codes match diagnoses documented</div>
+        </div>
+        <div style="display:flex;gap:12px;align-items:flex-start;background:#f5f3ff;border-radius:8px;padding:11px 14px">
+          <div style="background:#7c3aed;color:#fff;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0;font-size:13px">4</div>
+          <div style="font-size:14px">Put the <strong>main reason for the visit first</strong> as the primary diagnosis — ask the provider if unsure</div>
+        </div>
+        <div style="display:flex;gap:12px;align-items:flex-start;background:#fef3c7;border-radius:8px;padding:11px 14px;border-left:3px solid #d97706">
+          <div style="background:#d97706;color:#fff;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0;font-size:13px">5</div>
+          <div style="font-size:14px">Attach reports and scan EMG tables; <strong>record NDC</strong> for any administered drug</div>
+        </div>
+        <div style="display:flex;gap:12px;align-items:flex-start;background:#f5f3ff;border-radius:8px;padding:11px 14px">
+          <div style="background:#7c3aed;color:#fff;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0;font-size:13px">6</div>
+          <div style="font-size:14px">Review the chart <strong>once or twice</strong> before asking for a signature</div>
+        </div>
+      </div>
+      <div style="background:#fef2f2;border-radius:8px;padding:11px 14px;border-left:4px solid #dc2626;margin:10px 0;font-size:14px">
+        🚫 <strong>No claim goes to insurance until the provider signs it.</strong> Every MA makes sure claims are signed before the next day begins.
+      </div>
+      <div style="font-weight:600;color:#4c1d95;margin:14px 0 8px;font-size:14px">🧪 Matching Diagnoses to Tests</div>
+      <p style="font-size:13px;color:#374151;margin-bottom:8px">Each lab, scan or test needs its own diagnosis documented by the provider. Never use one diagnosis for every lab, and never add a code only to get a test approved.</p>
+      <div style="overflow-x:auto">
+        <table style="width:100%;border-collapse:collapse;font-size:13px">
+          <thead>
+            <tr style="background:#4c1d95;color:#fff">
+              <th style="padding:9px 12px;text-align:left;border:1px solid #6d28d9">Test</th>
+              <th style="padding:9px 12px;text-align:left;border:1px solid #6d28d9">Supporting Diagnoses</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr style="background:#faf5ff"><td style="padding:9px 12px;border:1px solid #d8b4fe;font-weight:600">Vitamin B12</td><td style="padding:9px 12px;border:1px solid #d8b4fe">Peripheral neuropathy, numbness, tingling, long-term metformin use</td></tr>
+            <tr><td style="padding:9px 12px;border:1px solid #d8b4fe;font-weight:600">Thiamine</td><td style="padding:9px 12px;border:1px solid #d8b4fe">Thiamine deficiency, alcohol use</td></tr>
+            <tr style="background:#faf5ff"><td style="padding:9px 12px;border:1px solid #d8b4fe;font-weight:600">DEXA scan</td><td style="padding:9px 12px;border:1px solid #d8b4fe">Osteoporosis, postmenopausal status, long-term steroid use, hyperparathyroidism. Also check date of last DEXA.</td></tr>
+            <tr><td style="padding:9px 12px;border:1px solid #d8b4fe;font-weight:600">EMG</td><td style="padding:9px 12px;border:1px solid #d8b4fe">Cervical radiculopathy or cervical degeneration — <strong>not</strong> cervicalgia or paresthesia alone</td></tr>
+            <tr style="background:#faf5ff"><td style="padding:9px 12px;border:1px solid #d8b4fe;font-weight:600">EEG</td><td style="padding:9px 12px;border:1px solid #d8b4fe">Approved codes such as memory impairment, from local coverage policy (list being prepared)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div style="background:#fef9c3;border-radius:8px;padding:10px 14px;border-left:3px solid #ca8a04;margin-top:10px;font-size:13px">Avoid unspecified codes (ending in 9) and expired diagnoses. When the reason for a test is unclear, ask the provider and check the coverage guidelines.</div>
     </div>
   </div>
 
@@ -8016,6 +8357,77 @@ body:not(.is-admin) .ovc[onclick*="'results'"],body:not(.is-admin) .ovc[onclick*
     </div>
   </div>
 
+  <!-- ── Abnormal Results Workflow ── -->
+  <div class="acc-wrap">
+    <div class="acc-hdr open" onclick="tog(this)" style="border-left:5px solid #dc2626">
+      <span>🔬 Abnormal Results Workflow (Dec 2026)</span><span class="acc-arr">▼</span>
+    </div>
+    <div class="acc-body" style="display:block">
+      <div style="background:#fef2f2;border-radius:8px;padding:12px 14px;border-left:4px solid #dc2626;margin-bottom:14px;font-size:14px">
+        🚨 <strong>No abnormal result goes into the chart without the provider's documented input.</strong>
+      </div>
+
+      <div style="font-weight:700;color:#374151;margin-bottom:8px;font-size:14px">The Path Every Report Takes</div>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px">
+        <div style="display:flex;gap:10px;align-items:flex-start;background:#fef2f2;border-radius:8px;padding:10px 12px;font-size:13.5px"><div style="background:#dc2626;color:#fff;border-radius:50%;width:24px;height:24px;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0;font-size:11px">1</div><div><strong>Received</strong> — by fax, portal or interface</div></div>
+        <div style="display:flex;gap:10px;align-items:flex-start;background:#fef2f2;border-radius:8px;padding:10px 12px;font-size:13.5px"><div style="background:#dc2626;color:#fff;border-radius:50%;width:24px;height:24px;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0;font-size:11px">2</div><div><strong>Screened</strong> — MA reads the impression for abnormal or critical findings</div></div>
+        <div style="display:flex;gap:10px;align-items:flex-start;background:#fef2f2;border-radius:8px;padding:10px 12px;font-size:13.5px;border:1px solid #fca5a5"><div style="background:#dc2626;color:#fff;border-radius:50%;width:24px;height:24px;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0;font-size:11px">3</div><div><strong>Provider review</strong> — Abnormal: same day. Critical: right away. Assign to MA or text provider. <strong>Signing the document is not enough.</strong></div></div>
+        <div style="display:flex;gap:10px;align-items:flex-start;background:#fef2f2;border-radius:8px;padding:10px 12px;font-size:13.5px"><div style="background:#dc2626;color:#fff;border-radius:50%;width:24px;height:24px;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0;font-size:11px">4</div><div><strong>Input charted</strong> — who reviewed it, when, and what they decided</div></div>
+        <div style="display:flex;gap:10px;align-items:flex-start;background:#fef2f2;border-radius:8px;padding:10px 12px;font-size:13.5px"><div style="background:#dc2626;color:#fff;border-radius:50%;width:24px;height:24px;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0;font-size:11px">5</div><div><strong>Acted and filed</strong> — referral placed, patient told, follow-up booked, then report annotated and scanned</div></div>
+      </div>
+
+      <div style="overflow-x:auto;margin-bottom:14px">
+        <table style="width:100%;border-collapse:collapse;font-size:13px">
+          <thead>
+            <tr>
+              <th style="padding:9px 12px;text-align:left;background:#166534;color:#fff;border:1px solid #16a34a">✅ Do</th>
+              <th style="padding:9px 12px;text-align:left;background:#9f1239;color:#fff;border:1px solid #dc2626">🚫 Don't</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td style="padding:9px 12px;border:1px solid #bbf7d0;font-size:13px">Annotate abnormal reports with the provider's decision</td><td style="padding:9px 12px;border:1px solid #fca5a5;font-size:13px">Scan an abnormal report with no annotation</td></tr>
+            <tr style="background:#f9fafb"><td style="padding:9px 12px;border:1px solid #bbf7d0;font-size:13px">Write a chart note right after any verbal discussion</td><td style="padding:9px 12px;border:1px solid #fca5a5;font-size:13px">Treat a hallway conversation as documentation</td></tr>
+            <tr><td style="padding:9px 12px;border:1px solid #bbf7d0;font-size:13px">Place the referral and tell the patient the same day</td><td style="padding:9px 12px;border:1px solid #fca5a5;font-size:13px">Assume someone else will place the referral</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div style="background:#fef9c3;border-radius:8px;padding:12px 14px;border-left:4px solid #ca8a04;font-size:13.5px">
+        <strong>Scenario:</strong> An MRI shows severe cervical stenosis with cord compression. The provider says in the hallway, "She needs a neurosurgery referral." An hour later the report is scanned with no note and no referral. The ball dropped at <strong>Step 4</strong> — the provider's decision and the referral had to be in the chart before the report was filed.
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Kidney Function (GFR) ── -->
+  <div class="acc-wrap">
+    <div class="acc-hdr" onclick="tog(this)" style="border-left:5px solid #0369a1">
+      <span>🩸 Kidney Function (GFR) — Lab Interpretation (Dec 2026)</span><span class="acc-arr">▶</span>
+    </div>
+    <div class="acc-body">
+      <p style="font-size:14px;color:#374151;margin-bottom:12px">Read creatinine, BUN and GFR <strong>together</strong> on blood work.</p>
+      <div style="overflow-x:auto;margin-bottom:12px">
+        <table style="width:100%;border-collapse:collapse;font-size:13.5px">
+          <thead>
+            <tr style="background:#1e3a5f;color:#fff">
+              <th style="padding:9px 12px;text-align:left;border:1px solid #3b82f6">GFR</th>
+              <th style="padding:9px 12px;text-align:left;border:1px solid #3b82f6">Meaning</th>
+              <th style="padding:9px 12px;text-align:left;border:1px solid #3b82f6">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr style="background:#f0fdf4"><td style="padding:9px 12px;border:1px solid #bbf7d0;font-weight:700">Above 60</td><td style="padding:9px 12px;border:1px solid #bbf7d0">Normal</td><td style="padding:9px 12px;border:1px solid #bbf7d0">None</td></tr>
+            <tr><td style="padding:9px 12px;border:1px solid #fde68a;font-weight:700">~40</td><td style="padding:9px 12px;border:1px solid #fde68a">Reduced</td><td style="padding:9px 12px;border:1px solid #fde68a">Discuss with the provider right away</td></tr>
+            <tr style="background:#fff7ed"><td style="padding:9px 12px;border:1px solid #fed7aa;font-weight:700">18</td><td style="padding:9px 12px;border:1px solid #fed7aa">Critically low, close to dialysis</td><td style="padding:9px 12px;border:1px solid #fed7aa"><strong>Urgent:</strong> provider and patient discussion, documented</td></tr>
+            <tr style="background:#fef2f2"><td style="padding:9px 12px;border:1px solid #fca5a5;font-weight:700">15</td><td style="padding:9px 12px;border:1px solid #fca5a5;color:#9f1239">Dialysis range</td><td style="padding:9px 12px;border:1px solid #fca5a5"><strong>Escalate immediately</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div style="background:#eff6ff;border-radius:8px;padding:11px 14px;border-left:3px solid #2563eb;font-size:13.5px">
+        Some drugs (such as <strong>gabapentin</strong>) can worsen kidney function — the neurology team watches these labs closely. Staff are <strong>never reprimanded</strong> for flagging a lab that looks unusual, even if they need guidance on it.
+      </div>
+    </div>
+  </div>
+
 
 </div>
 
@@ -8197,6 +8609,57 @@ body:not(.is-admin) .ovc[onclick*="'results'"],body:not(.is-admin) .ovc[onclick*
         <li><strong>Notify patient</strong> — communicate the denial and timeline for resolution</li>
         <li><strong>Document all actions</strong> — every step must be recorded with date and outcome</li>
       </ol>
+    </div>
+  </div>
+
+  <!-- ── MIPS Quality Measures ── -->
+  <div class="acc-wrap">
+    <div class="acc-hdr open" onclick="tog(this)" style="border-left:5px solid #0d9488">
+      <span>📊 MIPS Quality Measures — Required Documentation (Dec 2026)</span><span class="acc-arr">▼</span>
+    </div>
+    <div class="acc-body" style="display:block">
+      <div style="background:#f0fdf4;border-radius:8px;padding:12px 14px;border-left:4px solid #0d9488;margin-bottom:14px;font-size:14px">
+        MIPS screenings are owed for patients <strong>65+ with Medicare or Medicare Advantage</strong> (such as Humana). Each must be documented with the right code or it doesn't count.
+      </div>
+
+      <div style="overflow-x:auto;margin-bottom:14px">
+        <table style="width:100%;border-collapse:collapse;font-size:13px">
+          <thead>
+            <tr style="background:#0d4f3c;color:#fff">
+              <th style="padding:9px 12px;text-align:left;border:1px solid #0d9488">Measure</th>
+              <th style="padding:9px 12px;text-align:left;border:1px solid #0d9488">Who</th>
+              <th style="padding:9px 12px;text-align:left;border:1px solid #0d9488">What to Document</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr style="background:#f0fdf4"><td style="padding:9px 12px;border:1px solid #bbf7d0;font-weight:600">Blood pressure screening</td><td style="padding:9px 12px;border:1px solid #bbf7d0">Age 12+ with no hypertension diagnosis</td><td style="padding:9px 12px;border:1px solid #bbf7d0">Normal (&lt;120/80): screening code. Elevated or hypertensive: code for follow-up plan. Missed/refused: exception code</td></tr>
+            <tr><td style="padding:9px 12px;border:1px solid #bbf7d0;font-weight:600">Blood pressure control</td><td style="padding:9px 12px;border:1px solid #bbf7d0">Patients with hypertension</td><td style="padding:9px 12px;border:1px solid #bbf7d0">Code by systolic (&lt;140 vs 140+) and diastolic (&lt;90 vs 90+). Retake when high.</td></tr>
+            <tr style="background:#f0fdf4"><td style="padding:9px 12px;border:1px solid #bbf7d0;font-weight:600">Depression (PHQ-9)</td><td style="padding:9px 12px;border:1px solid #bbf7d0">Eligible patients, once a year</td><td style="padding:9px 12px;border:1px solid #bbf7d0">Score ≥5 = positive, needs follow-up plan. Negative or refused get own codes.</td></tr>
+            <tr><td style="padding:9px 12px;border:1px solid #bbf7d0;font-weight:600">Anxiety (GAD-7)</td><td style="padding:9px 12px;border:1px solid #bbf7d0">Eligible patients</td><td style="padding:9px 12px;border:1px solid #bbf7d0">Score in the clinical assessment</td></tr>
+            <tr style="background:#f0fdf4"><td style="padding:9px 12px;border:1px solid #bbf7d0;font-weight:600">Tobacco use</td><td style="padding:9px 12px;border:1px solid #bbf7d0">Eligible patients</td><td style="padding:9px 12px;border:1px solid #bbf7d0">Separate codes for smokers and non-smokers, with the encounter template</td></tr>
+            <tr><td style="padding:9px 12px;border:1px solid #bbf7d0;font-weight:600">Advance care planning</td><td style="padding:9px 12px;border:1px solid #bbf7d0">Eligible patients</td><td style="padding:9px 12px;border:1px solid #bbf7d0">Patient names a surrogate, or says they have none = compliant. Modifier 8P when reason for not documenting is missing. Ask about power of attorney.</td></tr>
+            <tr style="background:#f0fdf4"><td style="padding:9px 12px;border:1px solid #bbf7d0;font-weight:600">Medication reconciliation, fall risk</td><td style="padding:9px 12px;border:1px solid #bbf7d0">Eligible patients</td><td style="padding:9px 12px;border:1px solid #bbf7d0">Completed and documented in the encounter</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <div style="background:#fef2f2;border-radius:8px;padding:11px 14px;border-left:4px solid #dc2626;font-size:13.5px">
+          🚨 <strong>Never mix up BP screening (no hypertension) with BP control (hypertension).</strong> This is the most common MIPS error.
+        </div>
+        <div style="background:#eff6ff;border-radius:8px;padding:11px 14px;border-left:3px solid #2563eb;font-size:13.5px">
+          Medicare patients get PHQ-9 and GAD-7 forms on a clipboard in the waiting room. Scan the completed forms and enter scores in the clinical assessment.
+        </div>
+        <div style="background:#eff6ff;border-radius:8px;padding:11px 14px;border-left:3px solid #2563eb;font-size:13.5px">
+          Ask each screening <strong>only once per visit</strong>. Front desk, VMAs and cognitive staff agree who asks what.
+        </div>
+        <div style="background:#eff6ff;border-radius:8px;padding:11px 14px;border-left:3px solid #2563eb;font-size:13.5px">
+          Each provider has a <strong>MIPS documentation sheet</strong> with the exact codes. Use it rather than memory.
+        </div>
+        <div style="background:#fef3c7;border-radius:8px;padding:11px 14px;border-left:4px solid #d97706;font-size:13.5px">
+          ⚠️ <strong>Check:</strong> Exception codes <strong>G9745</strong> and <strong>G8785</strong> were named for missed/refused BP screening. Confirm on the MIPS sheet before use.
+        </div>
+      </div>
     </div>
   </div>
 
@@ -9243,6 +9706,53 @@ body:not(.is-admin) .ovc[onclick*="'results'"],body:not(.is-admin) .ovc[onclick*
         </ul>
       </div>
       <div class="al ai" style="margin-top:14px"><span class="al-icon">🔗</span><span>References: <a href="https://pi.lilly.com/us/kisunla-uspi.pdf" target="_blank">Kisunla FDA Label</a> · <a href="https://www.cms.gov/newsroom/fact-sheets/medicare-coverage-policy-monoclonal-antibodies-directed-against-amyloid-treatment-alzheimers-disease" target="_blank">CMS Anti-Amyloid mAbs CED/Registry</a></span></div>
+    </div>
+  </div>
+
+  <!-- ── MS DMT Safety Monitoring ── -->
+  <div class="acc-wrap">
+    <div class="acc-hdr open" onclick="tog(this)" style="border-left:5px solid #0d4f3c">
+      <span>💊 MS Disease-Modifying Therapy (DMT) Safety Monitoring (Dec 2026)</span><span class="acc-arr">▼</span>
+    </div>
+    <div class="acc-body" style="display:block">
+      <div style="background:#fef2f2;border-radius:8px;padding:12px 14px;border-left:4px solid #dc2626;margin-bottom:14px;font-size:14px">
+        🚨 MS patients on a DMT need <strong>CBC and CMP labs every 3 months</strong> and an <strong>authorization check before each monthly refill</strong>. Skipping them can lead to dangerous drops in lymphocyte counts, ER visits or ICU stays.
+      </div>
+
+      <div style="overflow-x:auto;margin-bottom:14px">
+        <table style="width:100%;border-collapse:collapse;font-size:13px">
+          <thead>
+            <tr style="background:#0d4f3c;color:#fff">
+              <th style="padding:9px 12px;text-align:left;border:1px solid #0d9488">Drug</th>
+              <th style="padding:9px 12px;text-align:left;border:1px solid #0d9488">Baseline Labs</th>
+              <th style="padding:9px 12px;text-align:left;border:1px solid #0d9488">Repeat Interval</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr style="background:#f0fdf4"><td style="padding:9px 12px;border:1px solid #bbf7d0;font-weight:600">Gilenya</td><td style="padding:9px 12px;border:1px solid #bbf7d0">CBC, CMP, varicella zoster antibodies</td><td style="padding:9px 12px;border:1px solid #bbf7d0">CBC, CMP every 3 months</td></tr>
+            <tr><td style="padding:9px 12px;border:1px solid #bbf7d0;font-weight:600">Kesimpta</td><td style="padding:9px 12px;border:1px solid #bbf7d0">CBC, CMP, liver function, quantitative serum IgG, QuantiFERON, varicella zoster, hepatitis screen</td><td style="padding:9px 12px;border:1px solid #bbf7d0">Per provider</td></tr>
+            <tr style="background:#f0fdf4"><td style="padding:9px 12px;border:1px solid #bbf7d0;font-weight:600">Aubagio</td><td style="padding:9px 12px;border:1px solid #bbf7d0">CBC, CMP, QuantiFERON-TB</td><td style="padding:9px 12px;border:1px solid #bbf7d0">CBC, CMP every 6 months</td></tr>
+            <tr><td style="padding:9px 12px;border:1px solid #bbf7d0;font-weight:600">Mavenclad</td><td style="padding:9px 12px;border:1px solid #bbf7d0">CBC, CMP</td><td style="padding:9px 12px;border:1px solid #bbf7d0">Every 3 months</td></tr>
+            <tr style="background:#f0fdf4"><td style="padding:9px 12px;border:1px solid #bbf7d0;font-weight:600">Ocrevus</td><td style="padding:9px 12px;border:1px solid #bbf7d0">CBC, CMP, varicella zoster, hepatitis B and C, immunoglobulin levels</td><td style="padding:9px 12px;border:1px solid #bbf7d0">CBC, CMP every 3 months</td></tr>
+            <tr><td style="padding:9px 12px;border:1px solid #bbf7d0;font-weight:600">Tysabri</td><td style="padding:9px 12px;border:1px solid #bbf7d0">CBC, CMP, JC virus antibodies</td><td style="padding:9px 12px;border:1px solid #bbf7d0">Same panel every 6 months</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <div style="background:#eff6ff;border-radius:8px;padding:11px 14px;border-left:3px solid #2563eb;font-size:13.5px">
+          🗓️ <strong>Ocrevus</strong> is infused every 6 months. Follow up <strong>3–5 months ahead</strong> so abnormal labs can be dealt with before the infusion is due. Insurers require <strong>hepatitis B labs</strong> before approving Ocrevus.
+        </div>
+        <div style="background:#eff6ff;border-radius:8px;padding:11px 14px;border-left:3px solid #2563eb;font-size:13.5px">
+          Confirm prior authorization in the chart and with the infusion center — <strong>not from what the patient says</strong>.
+        </div>
+        <div style="background:#eff6ff;border-radius:8px;padding:11px 14px;border-left:3px solid #2563eb;font-size:13.5px">
+          When a patient switches therapy, <strong>mark the old drug inactive</strong>.
+        </div>
+        <div style="background:#fef3c7;border-radius:8px;padding:11px 14px;border-left:4px solid #d97706;font-size:13.5px">
+          ⚠️ <strong>Check:</strong> Confirm repeat lab intervals against the practice manual. The notes give 3 months for most drugs, which may be stricter than the drug labels.
+        </div>
+      </div>
     </div>
   </div>
 
@@ -10912,6 +11422,454 @@ body:not(.is-admin) .ovc[onclick*="'results'"],body:not(.is-admin) .ovc[onclick*
     </div>
   </div>
 
+  <!-- ── Coding & Charting Accuracy ── -->
+  <div class="acc-wrap">
+    <div class="acc-hdr open" onclick="tog(this)" style="border-left:5px solid #1e3a5f">
+      <span>📋 Coding &amp; Charting Accuracy — Every Claim (Dec 2026)</span><span class="acc-arr">▼</span>
+    </div>
+    <div class="acc-body" style="display:block">
+      <div style="background:#fef2f2;border-radius:8px;padding:12px 14px;border-left:4px solid #dc2626;margin-bottom:14px;font-size:14px">
+        Every charge must match the provider's documentation for today's visit, line by line. <strong>Billing a service that wasn't done is a false claim.</strong> A provider who signs an inaccurate chart puts their license at risk.
+      </div>
+
+      <div style="font-weight:700;color:#1e3a5f;margin-bottom:8px;font-size:14px">Before the Provider Signs — 6-Step Chart Review</div>
+      <div style="display:flex;flex-direction:column;gap:7px;margin-bottom:14px">
+        <div style="display:flex;gap:10px;align-items:flex-start;background:#eff6ff;border-radius:8px;padding:9px 12px;font-size:13.5px"><div style="background:#1e3a5f;color:#fff;border-radius:50%;width:22px;height:22px;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0;font-size:11px">1</div>Chart from <strong>today's visit only</strong> — don't copy the last note without removing procedures, drug doses and codes that didn't happen today; delete unused procedure templates</div>
+        <div style="display:flex;gap:10px;align-items:flex-start;background:#eff6ff;border-radius:8px;padding:9px 12px;font-size:13.5px"><div style="background:#1e3a5f;color:#fff;border-radius:50%;width:22px;height:22px;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0;font-size:11px">2</div>Read the provider's note and <strong>add every new diagnosis</strong> to the problem list and the encounter</div>
+        <div style="display:flex;gap:10px;align-items:flex-start;background:#eff6ff;border-radius:8px;padding:9px 12px;font-size:13.5px"><div style="background:#1e3a5f;color:#fff;border-radius:50%;width:22px;height:22px;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0;font-size:11px">3</div>Check that J-code units match what was injected and ICD-10 codes match diagnoses documented</div>
+        <div style="display:flex;gap:10px;align-items:flex-start;background:#eff6ff;border-radius:8px;padding:9px 12px;font-size:13.5px"><div style="background:#1e3a5f;color:#fff;border-radius:50%;width:22px;height:22px;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0;font-size:11px">4</div>Put the <strong>main reason for the visit first</strong> as the primary diagnosis — ask the provider if unsure</div>
+        <div style="display:flex;gap:10px;align-items:flex-start;background:#eff6ff;border-radius:8px;padding:9px 12px;font-size:13.5px"><div style="background:#1e3a5f;color:#fff;border-radius:50%;width:22px;height:22px;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0;font-size:11px">5</div>Attach reports and scan EMG tables; <strong>record NDC</strong> for any administered drug</div>
+        <div style="display:flex;gap:10px;align-items:flex-start;background:#fef3c7;border-radius:8px;padding:9px 12px;font-size:13.5px;border-left:3px solid #d97706"><div style="background:#d97706;color:#fff;border-radius:50%;width:22px;height:22px;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0;font-size:11px">6</div>Review the chart <strong>once or twice</strong> before asking for a signature</div>
+      </div>
+      <div style="background:#fef2f2;border-radius:8px;padding:11px 14px;border-left:4px solid #dc2626;font-size:13.5px;margin-bottom:14px">
+        No claim goes to insurance until the provider signs it. Every MA makes sure claims are signed <strong>before the next day begins</strong>.
+      </div>
+
+      <div style="font-weight:700;color:#1e3a5f;margin-bottom:8px;font-size:14px">CPT Code Rules</div>
+      <ul style="margin:0 0 12px;padding-left:20px;font-size:13.5px;color:#374151;line-height:1.8">
+        <li>Bill only what the scheduling team booked. Don't add E/M codes (99203, 99204, 99205) to a visit scheduled only for preventive care or a B12 injection</li>
+        <li>An annual wellness visit is billed on its own — no other CPT codes added</li>
+        <li>Level 5 E/M needs strong documentation of complexity and complications — don't bill it by default for routine follow-ups</li>
+        <li>E/M level depends on case complexity, number of diagnoses and total time, <strong>not face-to-face time alone</strong></li>
+        <li>First psychiatric visit uses <strong>90791 or 90792</strong>, not 99205</li>
+        <li>Don't use deleted or expired codes (98003 cited as example). Don't look up codes online — use the manual or ask</li>
+      </ul>
+      <div style="background:#eff6ff;border-radius:8px;padding:11px 14px;border-left:3px solid #2563eb;font-size:13.5px">
+        📞 <strong>Billing communication:</strong> Billers can't work out what happened at a visit — they rely entirely on what the clinic documents. Answer billing questions within <strong>24 hours</strong> and send an update every 24 hours until resolved.
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Matching Diagnoses to Tests ── -->
+  <div class="acc-wrap">
+    <div class="acc-hdr open" onclick="tog(this)" style="border-left:5px solid #0d4f3c">
+      <span>🧪 Matching Diagnoses to Tests (Dec 2026)</span><span class="acc-arr">▼</span>
+    </div>
+    <div class="acc-body" style="display:block">
+      <div style="background:#f0fdf4;border-radius:8px;padding:12px 14px;border-left:4px solid #0d9488;margin-bottom:12px;font-size:14px">
+        Each lab, scan or test needs its <strong>own diagnosis</strong>, documented by the provider. Never use one diagnosis for every lab, and never add a code only to get a test approved.
+      </div>
+      <div style="overflow-x:auto;margin-bottom:12px">
+        <table style="width:100%;border-collapse:collapse;font-size:13px">
+          <thead>
+            <tr style="background:#0d4f3c;color:#fff">
+              <th style="padding:9px 12px;text-align:left;border:1px solid #0d9488">Test</th>
+              <th style="padding:9px 12px;text-align:left;border:1px solid #0d9488">Supporting Diagnoses</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr style="background:#f0fdf4"><td style="padding:9px 12px;border:1px solid #bbf7d0;font-weight:600">Vitamin B12</td><td style="padding:9px 12px;border:1px solid #bbf7d0">Peripheral neuropathy, numbness, tingling, long-term metformin use</td></tr>
+            <tr><td style="padding:9px 12px;border:1px solid #bbf7d0;font-weight:600">Thiamine</td><td style="padding:9px 12px;border:1px solid #bbf7d0">Thiamine deficiency, alcohol use</td></tr>
+            <tr style="background:#f0fdf4"><td style="padding:9px 12px;border:1px solid #bbf7d0;font-weight:600">DEXA scan</td><td style="padding:9px 12px;border:1px solid #bbf7d0">Osteoporosis, postmenopausal status, long-term steroid use, hyperparathyroidism. Also check the date of the last DEXA.</td></tr>
+            <tr><td style="padding:9px 12px;border:1px solid #bbf7d0;font-weight:600">EMG</td><td style="padding:9px 12px;border:1px solid #bbf7d0">Cervical radiculopathy or cervical degeneration — <strong>not</strong> cervicalgia or paresthesia alone</td></tr>
+            <tr style="background:#f0fdf4"><td style="padding:9px 12px;border:1px solid #bbf7d0;font-weight:600">EEG</td><td style="padding:9px 12px;border:1px solid #bbf7d0">Approved codes such as memory impairment, from the local coverage policy (list being prepared)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div style="background:#fef3c7;border-radius:8px;padding:11px 14px;border-left:4px solid #d97706;font-size:13.5px">
+        ⚠️ Avoid unspecified codes (ending in 9) and expired diagnoses. When the reason for a test is unclear, ask the provider and check the coverage guidelines.
+      </div>
+    </div>
+  </div>
+
+
+</div>
+
+<!-- ===== NDC DOCUMENTATION SOP ===== -->
+<div id="panel-ndc" class="tab-panel">
+  <div class="dept-hdr">
+    <h2>🏷️ NDC Documentation — Standard Operating Procedure</h2>
+    <p>National Drug Code documentation requirements for clinical staff and the billing team. Covers NDC identification, vial types, JW/JZ modifiers, missing NDC recovery, and claim submission checklists.</p>
+    <div class="tags">
+      <span class="tag" style="background:#1e3a5f;color:#fff">Clinical Staff</span>
+      <span class="tag" style="background:#0d4f3c;color:#fff">Billing Team</span>
+      <span class="tag" style="background:#4c1d95;color:#fff">Medical Assistants</span>
+      <span class="tag">NDC</span><span class="tag">JW Modifier</span><span class="tag">JZ Modifier</span>
+      <span class="tag">HCPCS / J-Code</span><span class="tag">Single-Dose Vial</span><span class="tag">Multi-Dose Vial</span>
+      <span class="tag">Drug Wastage</span><span class="tag">Claim Compliance</span>
+    </div>
+  </div>
+
+  <!-- ── SECTION 1: What is an NDC? ── -->
+  <div class="acc-wrap">
+    <div class="acc-hdr open" onclick="tog(this)" style="border-left:5px solid #1e3a5f">
+      <span>📌 1 — What Is an NDC?</span><span class="acc-arr">▼</span>
+    </div>
+    <div class="acc-body" style="display:block">
+      <p><strong>NDC</strong> stands for <strong>National Drug Code</strong> — a unique drug identification number assigned to medications marketed in the United States.</p>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:14px 0">
+        <div style="background:#eff6ff;border-radius:10px;padding:14px 16px;border-left:4px solid #2563eb">
+          <div style="font-weight:700;color:#1e3a5f;margin-bottom:6px">🏭 Manufacturer / Labeler</div>
+          <div style="font-size:14px;color:#374151">Identifies who made or labeled the drug</div>
+        </div>
+        <div style="background:#eff6ff;border-radius:10px;padding:14px 16px;border-left:4px solid #2563eb">
+          <div style="font-weight:700;color:#1e3a5f;margin-bottom:6px">💊 Drug + Strength</div>
+          <div style="font-size:14px;color:#374151">Identifies the specific medication and its concentration</div>
+        </div>
+        <div style="background:#eff6ff;border-radius:10px;padding:14px 16px;border-left:4px solid #2563eb">
+          <div style="font-weight:700;color:#1e3a5f;margin-bottom:6px">📦 Package Size &amp; Type</div>
+          <div style="font-size:14px;color:#374151">Identifies the container and quantity</div>
+        </div>
+      </div>
+      <div style="background:#fef9c3;border-radius:8px;padding:12px 16px;border-left:4px solid #ca8a04;margin-top:10px">
+        <strong>Format:</strong> The NDC is submitted as an <strong>11-digit number in a 5-4-2 format</strong>, although the product label may display a different segment format.<br><br>
+        <strong>⚠️ Critical Rule:</strong> Different manufacturers may produce the same medication under different NDC numbers. The NDC <em>must match the actual medication administered to the patient</em> — not just the drug name or HCPCS code.
+      </div>
+      <div style="background:#f0fdf4;border-radius:8px;padding:12px 16px;border-left:4px solid #16a34a;margin-top:10px">
+        <strong>HCPCS vs. NDC:</strong> A <em>HCPCS code</em> identifies the billable drug category and dosage unit. The <em>NDC</em> identifies the actual drug product used. Both are required for drug billing.
+      </div>
+    </div>
+  </div>
+
+  <!-- ── SECTION 2: Why is NDC important? ── -->
+  <div class="acc-wrap">
+    <div class="acc-hdr" onclick="tog(this)" style="border-left:5px solid #0d4f3c">
+      <span>🎯 2 — Why Is NDC Important?</span><span class="acc-arr">▶</span>
+    </div>
+    <div class="acc-body">
+      <p>NDC information is required for accurate medical billing, claim processing, reimbursement, and compliance. It helps the billing team:</p>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin:12px 0">
+        <div style="background:#f0fdf4;border-radius:8px;padding:12px 14px;border-left:3px solid #16a34a;font-size:14px">✅ Identify the exact medication administered</div>
+        <div style="background:#f0fdf4;border-radius:8px;padding:12px 14px;border-left:3px solid #16a34a;font-size:14px">✅ Verify the manufacturer and product package</div>
+        <div style="background:#f0fdf4;border-radius:8px;padding:12px 14px;border-left:3px solid #16a34a;font-size:14px">✅ Report the correct NDC quantity and unit of measurement</div>
+        <div style="background:#f0fdf4;border-radius:8px;padding:12px 14px;border-left:3px solid #16a34a;font-size:14px">✅ Support the billed HCPCS drug code</div>
+        <div style="background:#f0fdf4;border-radius:8px;padding:12px 14px;border-left:3px solid #16a34a;font-size:14px">✅ Determine whether medication wastage occurred</div>
+        <div style="background:#f0fdf4;border-radius:8px;padding:12px 14px;border-left:3px solid #16a34a;font-size:14px">✅ Apply appropriate JW/JZ modifiers when applicable</div>
+        <div style="background:#f0fdf4;border-radius:8px;padding:12px 14px;border-left:3px solid #16a34a;font-size:14px">✅ Reduce claim denials, rejections, and billing discrepancies</div>
+        <div style="background:#f0fdf4;border-radius:8px;padding:12px 14px;border-left:3px solid #16a34a;font-size:14px">✅ Maintain proper documentation for insurance audits</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── SECTION 3: Required Information ── -->
+  <div class="acc-wrap">
+    <div class="acc-hdr open" onclick="tog(this)" style="border-left:5px solid #4c1d95">
+      <span>📋 3 — Required Information for Every Medication Administration</span><span class="acc-arr">▼</span>
+    </div>
+    <div class="acc-body" style="display:block">
+      <p>For each separately billable medication, the clinical team must document all of the following:</p>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin:12px 0">
+        <div style="background:#f5f3ff;border-radius:8px;padding:11px 14px;border-left:3px solid #7c3aed;font-size:14px"><strong>1.</strong> Medication name</div>
+        <div style="background:#f5f3ff;border-radius:8px;padding:11px 14px;border-left:3px solid #7c3aed;font-size:14px"><strong>2.</strong> HCPCS / J-code</div>
+        <div style="background:#f5f3ff;border-radius:8px;padding:11px 14px;border-left:3px solid #7c3aed;font-size:14px"><strong>3.</strong> NDC number (from the actual vial or package used)</div>
+        <div style="background:#f5f3ff;border-radius:8px;padding:11px 14px;border-left:3px solid #7c3aed;font-size:14px"><strong>4.</strong> Manufacturer / labeler</div>
+        <div style="background:#f5f3ff;border-radius:8px;padding:11px 14px;border-left:3px solid #7c3aed;font-size:14px"><strong>5.</strong> Medication strength and concentration</div>
+        <div style="background:#f5f3ff;border-radius:8px;padding:11px 14px;border-left:3px solid #7c3aed;font-size:14px"><strong>6.</strong> Vial type: Single-dose or Multi-dose</div>
+        <div style="background:#f5f3ff;border-radius:8px;padding:11px 14px;border-left:3px solid #7c3aed;font-size:14px"><strong>7.</strong> Total quantity contained in the vial</div>
+        <div style="background:#f5f3ff;border-radius:8px;padding:11px 14px;border-left:3px solid #7c3aed;font-size:14px"><strong>8.</strong> Actual dose administered to the patient</div>
+        <div style="background:#f5f3ff;border-radius:8px;padding:11px 14px;border-left:3px solid #7c3aed;font-size:14px"><strong>9.</strong> Remaining medication and amount discarded, if applicable</div>
+        <div style="background:#f5f3ff;border-radius:8px;padding:11px 14px;border-left:3px solid #7c3aed;font-size:14px"><strong>10.</strong> Lot number and expiration date, when available</div>
+        <div style="background:#f5f3ff;border-radius:8px;padding:11px 14px;border-left:3px solid #7c3aed;font-size:14px"><strong>11.</strong> Date of administration</div>
+        <div style="background:#f5f3ff;border-radius:8px;padding:11px 14px;border-left:3px solid #7c3aed;font-size:14px"><strong>12.</strong> Name or initials of the administering staff member</div>
+      </div>
+      <div style="background:#fef3c7;border-radius:8px;padding:12px 16px;border-left:4px solid #d97706;margin-top:8px">
+        📸 <strong>A clear picture of the medication vial or packaging showing the NDC should also be uploaded to the encounter whenever possible.</strong>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── SECTION 4: Single vs Multi-dose ── -->
+  <div class="acc-wrap">
+    <div class="acc-hdr" onclick="tog(this)" style="border-left:5px solid #0369a1">
+      <span>🧪 4 — Single-Dose vs. Multi-Dose Vials</span><span class="acc-arr">▶</span>
+    </div>
+    <div class="acc-body">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:10px 0">
+        <div style="background:#eff6ff;border-radius:10px;padding:16px 18px;border-top:4px solid #2563eb">
+          <div style="font-weight:700;font-size:15px;color:#1e3a5f;margin-bottom:10px">💉 Single-Dose Vial</div>
+          <ul style="margin:0;padding-left:18px;font-size:14px;color:#374151;line-height:1.7">
+            <li>Intended for <strong>one patient</strong> and one administration</li>
+            <li>Any remaining medication that must be discarded should be documented</li>
+            <li>Medicare JW/JZ reporting requirements <strong>may apply</strong> when the drug is separately payable under Part B</li>
+          </ul>
+        </div>
+        <div style="background:#f0fdf4;border-radius:10px;padding:16px 18px;border-top:4px solid #16a34a">
+          <div style="font-weight:700;font-size:15px;color:#0d4f3c;margin-bottom:10px">🗂️ Multi-Dose Vial</div>
+          <ul style="margin:0;padding-left:18px;font-size:14px;color:#374151;line-height:1.7">
+            <li>May be used for <strong>multiple doses</strong> per manufacturer's instructions and infection-control requirements</li>
+            <li>Discarded medication from a multi-dose vial is generally <strong>not separately reimbursable</strong> under Medicare's JW policy</li>
+            <li><strong>Do not automatically apply JW or JZ</strong> to multi-dose vial claims</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── SECTION 5: JW / JZ Modifiers ── -->
+  <div class="acc-wrap">
+    <div class="acc-hdr open" onclick="tog(this)" style="border-left:5px solid #b45309">
+      <span>⚙️ 5 — JW and JZ Modifiers</span><span class="acc-arr">▼</span>
+    </div>
+    <div class="acc-body" style="display:block">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:10px 0">
+        <div style="background:#fff7ed;border-radius:10px;padding:16px 18px;border-top:4px solid #ea580c">
+          <div style="font-weight:800;font-size:16px;color:#9a3412;margin-bottom:4px">JW — Drug Amount Discarded</div>
+          <ul style="margin:8px 0 0;padding-left:18px;font-size:14px;color:#374151;line-height:1.75">
+            <li>Used to report eligible discarded medication from a <strong>single-dose vial or single-use package</strong></li>
+            <li>The administered amount and discarded amount are generally reported on <strong>separate claim lines</strong></li>
+            <li>Actual wastage must be <strong>documented in the medical record</strong></li>
+          </ul>
+        </div>
+        <div style="background:#fdf4ff;border-radius:10px;padding:16px 18px;border-top:4px solid #9333ea">
+          <div style="font-weight:800;font-size:16px;color:#6b21a8;margin-bottom:4px">JZ — Zero Drug Amount Discarded</div>
+          <ul style="margin:8px 0 0;padding-left:18px;font-size:14px;color:#374151;line-height:1.75">
+            <li>Used to indicate that <strong>no eligible medication was discarded</strong> from a qualifying single-dose vial or package</li>
+            <li>Generally reported on the <strong>administered drug claim line</strong></li>
+          </ul>
+        </div>
+      </div>
+      <div style="background:#fef2f2;border-radius:8px;padding:12px 16px;border-left:4px solid #dc2626;margin-top:10px">
+        🚫 <strong>JW and JZ are not interchangeable.</strong> Their application depends on the drug, container type, Medicare policy, and applicable payer requirements. <strong>Never assign either modifier without supporting documentation.</strong>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── SECTION 6: How to Obtain and Upload NDC ── -->
+  <div class="acc-wrap">
+    <div class="acc-hdr" onclick="tog(this)" style="border-left:5px solid #0d4f3c">
+      <span>📸 6 — How to Obtain and Upload NDC Information (Clinical Staff)</span><span class="acc-arr">▶</span>
+    </div>
+    <div class="acc-body">
+      <p>The Medical Assistant or clinical staff responsible for medication administration should follow these steps:</p>
+      <div style="display:flex;flex-direction:column;gap:10px;margin:12px 0">
+        <div style="display:flex;gap:12px;align-items:flex-start;background:#f0fdf4;border-radius:8px;padding:12px 14px">
+          <div style="background:#16a34a;color:#fff;border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0">1</div>
+          <div style="font-size:14px;color:#374151">Check the medication vial or original packaging <strong>before administration</strong></div>
+        </div>
+        <div style="display:flex;gap:12px;align-items:flex-start;background:#f0fdf4;border-radius:8px;padding:12px 14px">
+          <div style="background:#16a34a;color:#fff;border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0">2</div>
+          <div style="font-size:14px;color:#374151">Locate and <strong>record the NDC number</strong></div>
+        </div>
+        <div style="display:flex;gap:12px;align-items:flex-start;background:#f0fdf4;border-radius:8px;padding:12px 14px">
+          <div style="background:#16a34a;color:#fff;border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0">3</div>
+          <div style="font-size:14px;color:#374151">Record the <strong>manufacturer, strength, concentration, and vial type</strong></div>
+        </div>
+        <div style="display:flex;gap:12px;align-items:flex-start;background:#f0fdf4;border-radius:8px;padding:12px 14px">
+          <div style="background:#16a34a;color:#fff;border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0">4</div>
+          <div style="font-size:14px;color:#374151">Document the <strong>total vial quantity and administered dose</strong></div>
+        </div>
+        <div style="display:flex;gap:12px;align-items:flex-start;background:#f0fdf4;border-radius:8px;padding:12px 14px">
+          <div style="background:#16a34a;color:#fff;border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0">5</div>
+          <div style="font-size:14px;color:#374151">Record any <strong>medication wastage immediately</strong></div>
+        </div>
+        <div style="display:flex;gap:12px;align-items:flex-start;background:#fef3c7;border-radius:8px;padding:12px 14px;border-left:3px solid #d97706">
+          <div style="background:#d97706;color:#fff;border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0">6</div>
+          <div style="font-size:14px;color:#374151">📸 <strong>Take a clear picture of the vial or packaging showing the NDC</strong></div>
+        </div>
+        <div style="display:flex;gap:12px;align-items:flex-start;background:#fef3c7;border-radius:8px;padding:12px 14px;border-left:3px solid #d97706">
+          <div style="background:#d97706;color:#fff;border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0">7</div>
+          <div style="font-size:14px;color:#374151">📤 <strong>Upload the picture to the patient's corresponding encounter</strong></div>
+        </div>
+        <div style="display:flex;gap:12px;align-items:flex-start;background:#f0fdf4;border-radius:8px;padding:12px 14px">
+          <div style="background:#16a34a;color:#fff;border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0">8</div>
+          <div style="font-size:14px;color:#374151">Complete all medication administration documentation <strong>before closing the encounter</strong></div>
+        </div>
+      </div>
+      <div style="background:#fef2f2;border-radius:8px;padding:12px 16px;border-left:4px solid #dc2626;margin-top:8px;font-size:14px">
+        🚫 If the NDC is not visible or packaging is unavailable, contact the provider, medication administrator, or pharmacy for verification.<br>
+        <strong>Do not guess or reuse an NDC from another encounter.</strong>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Common NDC Documentation Gaps ── -->
+  <div class="acc-wrap">
+    <div class="acc-hdr open" onclick="tog(this)" style="border-left:5px solid #dc2626">
+      <span>⚠️ Common NDC Documentation Gaps (Dec 2026)</span><span class="acc-arr">▼</span>
+    </div>
+    <div class="acc-body" style="display:block">
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <div style="background:#fef2f2;border-radius:8px;padding:12px 14px;border-left:4px solid #dc2626;font-size:14px">
+          🗑️ <strong>Vial disposed before NDC is recorded.</strong> Capture the NDC, lot number, and expiration <em>before</em> administration — the vial gets thrown away first.
+        </div>
+        <div style="background:#fff7ed;border-radius:8px;padding:12px 14px;border-left:4px solid #ea580c;font-size:14px">
+          💉 <strong>B12 shots given at the front desk without an MA.</strong> Front desk staff record the NDC, lot number, and expiration date in the chart themselves.
+        </div>
+        <div style="background:#fef9c3;border-radius:8px;padding:12px 14px;border-left:4px solid #ca8a04;font-size:14px">
+          📦 <strong>Mixed drug sources.</strong> Drugs come from office stock, office samples, or the patient's own pharmacy supply. Migraine samples aren't billed to insurance; B12, Botox and some others come from mixed sources — the vial photo shows which was used.
+        </div>
+        <div style="background:#eff6ff;border-radius:8px;padding:12px 14px;border-left:4px solid #2563eb;font-size:14px">
+          🔖 <strong>Safety benefit of lot numbers.</strong> Lot numbers let the practice trace side effects, allergic reactions, and defective batches after the fact.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── SECTION 7: Billing Team Responsibilities ── -->
+  <div class="acc-wrap">
+    <div class="acc-hdr" onclick="tog(this)" style="border-left:5px solid #1e3a5f">
+      <span>💵 7 — Billing Team Responsibilities</span><span class="acc-arr">▶</span>
+    </div>
+    <div class="acc-body">
+      <p>Before submitting a claim, the billing team should verify each of the following:</p>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin:12px 0">
+        <div style="background:#eff6ff;border-radius:8px;padding:11px 14px;border-left:3px solid #2563eb;font-size:14px">🔍 Verify the NDC against the uploaded vial picture or clinical documentation</div>
+        <div style="background:#eff6ff;border-radius:8px;padding:11px 14px;border-left:3px solid #2563eb;font-size:14px">🏭 Confirm the manufacturer and vial type</div>
+        <div style="background:#eff6ff;border-radius:8px;padding:11px 14px;border-left:3px solid #2563eb;font-size:14px">💉 Verify the actual administered dose</div>
+        <div style="background:#eff6ff;border-radius:8px;padding:11px 14px;border-left:3px solid #2563eb;font-size:14px">📐 Calculate the correct HCPCS units using the current HCPCS descriptor</div>
+        <div style="background:#eff6ff;border-radius:8px;padding:11px 14px;border-left:3px solid #2563eb;font-size:14px">📐 Calculate NDC quantity and unit of measurement separately</div>
+        <div style="background:#eff6ff;border-radius:8px;padding:11px 14px;border-left:3px solid #2563eb;font-size:14px">🗑️ Verify documented wastage</div>
+        <div style="background:#eff6ff;border-radius:8px;padding:11px 14px;border-left:3px solid #2563eb;font-size:14px">⚙️ Determine the appropriate JW/JZ modifier based on applicable payer guidelines</div>
+        <div style="background:#eff6ff;border-radius:8px;padding:11px 14px;border-left:3px solid #2563eb;font-size:14px">🏥 Check whether the insurance payer requires NDC reporting</div>
+        <div style="background:#eff6ff;border-radius:8px;padding:11px 14px;border-left:3px solid #2563eb;font-size:14px">📋 Review the claim for missing or inconsistent information</div>
+      </div>
+      <div style="background:#fef3c7;border-radius:8px;padding:12px 16px;border-left:4px solid #d97706;margin-top:8px;font-size:14px">
+        📌 If any required information is missing, <strong>place the claim on hold</strong> and send a clarification request to the clinical team.
+      </div>
+    </div>
+  </div>
+
+  <!-- ── SECTION 8: Recovery Process ── -->
+  <div class="acc-wrap">
+    <div class="acc-hdr" onclick="tog(this)" style="border-left:5px solid #9f1239">
+      <span>🔄 8 — Recovery Process for Encounters with Missing NDCs</span><span class="acc-arr">▶</span>
+    </div>
+    <div class="acc-body">
+      <p>For encounters where NDC information was not previously captured, follow this recovery process:</p>
+      <div style="display:flex;flex-direction:column;gap:14px;margin:14px 0">
+        <div style="background:#fff1f2;border-radius:10px;padding:14px 18px;border-left:4px solid #be123c">
+          <div style="font-weight:700;color:#9f1239;margin-bottom:6px">Step 1 — Identify Pending Claims</div>
+          <div style="font-size:14px;color:#374151">Prepare a list of encounters involving separately billable medications where NDC information is missing.</div>
+        </div>
+        <div style="background:#fff1f2;border-radius:10px;padding:14px 18px;border-left:4px solid #be123c">
+          <div style="font-weight:700;color:#9f1239;margin-bottom:6px">Step 2 — Review Available Records</div>
+          <div style="font-size:14px;color:#374151">Check: medication administration records, clinical encounter notes, medication inventory and dispensing records, medication purchase invoices, pharmacy records, and any available vial pictures or packaging records.</div>
+        </div>
+        <div style="background:#fff1f2;border-radius:10px;padding:14px 18px;border-left:4px solid #be123c">
+          <div style="font-weight:700;color:#9f1239;margin-bottom:6px">Step 3 — Contact the Clinical Team</div>
+          <div style="font-size:14px;color:#374151">Send a clarification request to the provider, MA, or staff member who administered the medication. Request: actual NDC number, manufacturer, vial type, total vial quantity, dose administered, and any discarded amount.</div>
+        </div>
+        <div style="background:#fff1f2;border-radius:10px;padding:14px 18px;border-left:4px solid #be123c">
+          <div style="font-weight:700;color:#9f1239;margin-bottom:6px">Step 4 — Update the Encounter</div>
+          <div style="font-size:14px;color:#374151">Once verified, authorized clinical staff should update the encounter through the organization's approved documentation process. Any retrospective entry must be clearly identified as a <strong>late entry or addendum</strong>, dated appropriately, and supported by reliable records. <strong>Do not backdate or invent information.</strong></div>
+        </div>
+        <div style="background:#fff1f2;border-radius:10px;padding:14px 18px;border-left:4px solid #be123c">
+          <div style="font-weight:700;color:#9f1239;margin-bottom:6px">Step 5 — Billing Verification</div>
+          <div style="font-size:14px;color:#374151">The billing team reviews the updated documentation, verifies payer requirements, and proceeds with claim submission. If information cannot be verified, <strong>escalate to the billing supervisor or compliance team</strong> rather than estimating or assuming the NDC.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── SECTION 9: Workflow ── -->
+  <div class="acc-wrap">
+    <div class="acc-hdr" onclick="tog(this)" style="border-left:5px solid #0d4f3c">
+      <span>🔁 9 — Recommended Ongoing Workflow</span><span class="acc-arr">▶</span>
+    </div>
+    <div class="acc-body">
+      <div style="background:#f0fdf4;border-radius:10px;padding:16px;margin-bottom:14px">
+        <div style="font-weight:700;color:#0d4f3c;margin-bottom:12px;font-size:15px">📊 Process Flow</div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;font-weight:600">
+          <div style="background:#16a34a;color:#fff;border-radius:6px;padding:6px 12px">Medication Administration</div>
+          <div style="color:#6b7280;font-size:16px">→</div>
+          <div style="background:#0369a1;color:#fff;border-radius:6px;padding:6px 12px">NDC Documentation</div>
+          <div style="color:#6b7280;font-size:16px">→</div>
+          <div style="background:#d97706;color:#fff;border-radius:6px;padding:6px 12px">Vial Picture Upload</div>
+          <div style="color:#6b7280;font-size:16px">→</div>
+          <div style="background:#7c3aed;color:#fff;border-radius:6px;padding:6px 12px">Encounter Review</div>
+          <div style="color:#6b7280;font-size:16px">→</div>
+          <div style="background:#1e3a5f;color:#fff;border-radius:6px;padding:6px 12px">Billing Verification</div>
+          <div style="color:#6b7280;font-size:16px">→</div>
+          <div style="background:#9f1239;color:#fff;border-radius:6px;padding:6px 12px">Claim Submission</div>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px">
+        <div style="background:#f0fdf4;border-radius:8px;padding:12px 14px;border-left:3px solid #16a34a;font-size:13px"><strong>Clinical Staff:</strong> Capture medication details at the time of administration</div>
+        <div style="background:#f0fdf4;border-radius:8px;padding:12px 14px;border-left:3px solid #16a34a;font-size:13px"><strong>Medical Assistant:</strong> Ensure all required information is documented before closing the encounter</div>
+        <div style="background:#f0fdf4;border-radius:8px;padding:12px 14px;border-left:3px solid #16a34a;font-size:13px"><strong>Front Desk:</strong> Follow up on incomplete encounter documentation where assigned</div>
+        <div style="background:#eff6ff;border-radius:8px;padding:12px 14px;border-left:3px solid #2563eb;font-size:13px"><strong>Billing Team:</strong> Verify NDC information before claim submission</div>
+        <div style="background:#eff6ff;border-radius:8px;padding:12px 14px;border-left:3px solid #2563eb;font-size:13px"><strong>Billing Supervisor:</strong> Monitor missing information, unresolved encounters, and recurring documentation issues</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── SECTION 10: NDC Tracking Log ── -->
+  <div class="acc-wrap">
+    <div class="acc-hdr" onclick="tog(this)" style="border-left:5px solid #4c1d95">
+      <span>📊 10 — NDC Tracking Log Fields</span><span class="acc-arr">▶</span>
+    </div>
+    <div class="acc-body">
+      <p>Maintain a centralized NDC tracking spreadsheet with the following fields. Access should be restricted to authorized staff and handled per organizational privacy policies.</p>
+      <div style="overflow-x:auto;margin:12px 0">
+        <table style="width:100%;border-collapse:collapse;font-size:13px">
+          <thead>
+            <tr style="background:#4c1d95;color:#fff">
+              <th style="padding:10px 12px;text-align:left;border:1px solid #6d28d9">Field</th>
+              <th style="padding:10px 12px;text-align:left;border:1px solid #6d28d9">Information to Capture</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr style="background:#faf5ff"><td style="padding:9px 12px;border:1px solid #d8b4fe;font-weight:600">Patient / Encounter ID</td><td style="padding:9px 12px;border:1px solid #d8b4fe">Internal reference</td></tr>
+            <tr><td style="padding:9px 12px;border:1px solid #d8b4fe;font-weight:600">Date of Service</td><td style="padding:9px 12px;border:1px solid #d8b4fe">Administration date</td></tr>
+            <tr style="background:#faf5ff"><td style="padding:9px 12px;border:1px solid #d8b4fe;font-weight:600">HCPCS / J-Code</td><td style="padding:9px 12px;border:1px solid #d8b4fe">Drug billing code</td></tr>
+            <tr><td style="padding:9px 12px;border:1px solid #d8b4fe;font-weight:600">Medication Name</td><td style="padding:9px 12px;border:1px solid #d8b4fe">Drug name</td></tr>
+            <tr style="background:#faf5ff"><td style="padding:9px 12px;border:1px solid #d8b4fe;font-weight:600">NDC Number</td><td style="padding:9px 12px;border:1px solid #d8b4fe">Verified 11-digit NDC</td></tr>
+            <tr><td style="padding:9px 12px;border:1px solid #d8b4fe;font-weight:600">Manufacturer</td><td style="padding:9px 12px;border:1px solid #d8b4fe">Product manufacturer / labeler</td></tr>
+            <tr style="background:#faf5ff"><td style="padding:9px 12px;border:1px solid #d8b4fe;font-weight:600">Vial Type</td><td style="padding:9px 12px;border:1px solid #d8b4fe">Single-dose / Multi-dose</td></tr>
+            <tr><td style="padding:9px 12px;border:1px solid #d8b4fe;font-weight:600">Total Vial Quantity</td><td style="padding:9px 12px;border:1px solid #d8b4fe">Labeled quantity</td></tr>
+            <tr style="background:#faf5ff"><td style="padding:9px 12px;border:1px solid #d8b4fe;font-weight:600">Dose Administered</td><td style="padding:9px 12px;border:1px solid #d8b4fe">Actual administered dose</td></tr>
+            <tr><td style="padding:9px 12px;border:1px solid #d8b4fe;font-weight:600">Wastage</td><td style="padding:9px 12px;border:1px solid #d8b4fe">Actual discarded amount</td></tr>
+            <tr style="background:#faf5ff"><td style="padding:9px 12px;border:1px solid #d8b4fe;font-weight:600">JW/JZ Status</td><td style="padding:9px 12px;border:1px solid #d8b4fe">Applicable modifier or Pending</td></tr>
+            <tr><td style="padding:9px 12px;border:1px solid #d8b4fe;font-weight:600">Picture Uploaded</td><td style="padding:9px 12px;border:1px solid #d8b4fe">Yes / No</td></tr>
+            <tr style="background:#faf5ff"><td style="padding:9px 12px;border:1px solid #d8b4fe;font-weight:600">Clinical Verification</td><td style="padding:9px 12px;border:1px solid #d8b4fe">Pending / Complete</td></tr>
+            <tr><td style="padding:9px 12px;border:1px solid #d8b4fe;font-weight:600">Billing Status</td><td style="padding:9px 12px;border:1px solid #d8b4fe">Pending / Ready / Hold / Submitted</td></tr>
+            <tr style="background:#faf5ff"><td style="padding:9px 12px;border:1px solid #d8b4fe;font-weight:600">Follow-up Notes</td><td style="padding:9px 12px;border:1px solid #d8b4fe">Missing information or action taken</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── SECTION 11: Final QC Checklist ── -->
+  <div class="acc-wrap">
+    <div class="acc-hdr open" onclick="tog(this)" style="border-left:5px solid #0d4f3c">
+      <span>✅ 11 — Final Quality-Control Checklist Before Claim Submission</span><span class="acc-arr">▼</span>
+    </div>
+    <div class="acc-body" style="display:block">
+      <p>Before a medication-related claim is submitted, confirm every item below:</p>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:8px;margin:12px 0">
+        <label style="display:flex;gap:10px;align-items:center;background:#f0fdf4;border-radius:8px;padding:10px 12px;cursor:pointer;font-size:14px"><input type="checkbox" style="width:16px;height:16px;accent-color:#16a34a;flex-shrink:0"> Correct medication and HCPCS code</label>
+        <label style="display:flex;gap:10px;align-items:center;background:#f0fdf4;border-radius:8px;padding:10px 12px;cursor:pointer;font-size:14px"><input type="checkbox" style="width:16px;height:16px;accent-color:#16a34a;flex-shrink:0"> Verified NDC from the actual product used</label>
+        <label style="display:flex;gap:10px;align-items:center;background:#f0fdf4;border-radius:8px;padding:10px 12px;cursor:pointer;font-size:14px"><input type="checkbox" style="width:16px;height:16px;accent-color:#16a34a;flex-shrink:0"> Manufacturer documented</label>
+        <label style="display:flex;gap:10px;align-items:center;background:#f0fdf4;border-radius:8px;padding:10px 12px;cursor:pointer;font-size:14px"><input type="checkbox" style="width:16px;height:16px;accent-color:#16a34a;flex-shrink:0"> Vial type confirmed (single-dose vs. multi-dose)</label>
+        <label style="display:flex;gap:10px;align-items:center;background:#f0fdf4;border-radius:8px;padding:10px 12px;cursor:pointer;font-size:14px"><input type="checkbox" style="width:16px;height:16px;accent-color:#16a34a;flex-shrink:0"> Total vial quantity documented</label>
+        <label style="display:flex;gap:10px;align-items:center;background:#f0fdf4;border-radius:8px;padding:10px 12px;cursor:pointer;font-size:14px"><input type="checkbox" style="width:16px;height:16px;accent-color:#16a34a;flex-shrink:0"> Actual administered dose documented</label>
+        <label style="display:flex;gap:10px;align-items:center;background:#f0fdf4;border-radius:8px;padding:10px 12px;cursor:pointer;font-size:14px"><input type="checkbox" style="width:16px;height:16px;accent-color:#16a34a;flex-shrink:0"> Wastage documented (if applicable)</label>
+        <label style="display:flex;gap:10px;align-items:center;background:#f0fdf4;border-radius:8px;padding:10px 12px;cursor:pointer;font-size:14px"><input type="checkbox" style="width:16px;height:16px;accent-color:#16a34a;flex-shrink:0"> Correct NDC unit of measurement and quantity</label>
+        <label style="display:flex;gap:10px;align-items:center;background:#fef3c7;border-radius:8px;padding:10px 12px;cursor:pointer;font-size:14px"><input type="checkbox" style="width:16px;height:16px;accent-color:#d97706;flex-shrink:0"> JW/JZ requirements reviewed</label>
+        <label style="display:flex;gap:10px;align-items:center;background:#fef3c7;border-radius:8px;padding:10px 12px;cursor:pointer;font-size:14px"><input type="checkbox" style="width:16px;height:16px;accent-color:#d97706;flex-shrink:0"> Vial picture uploaded to encounter (when available)</label>
+        <label style="display:flex;gap:10px;align-items:center;background:#eff6ff;border-radius:8px;padding:10px 12px;cursor:pointer;font-size:14px"><input type="checkbox" style="width:16px;height:16px;accent-color:#2563eb;flex-shrink:0"> Clinical documentation reviewed</label>
+        <label style="display:flex;gap:10px;align-items:center;background:#eff6ff;border-radius:8px;padding:10px 12px;cursor:pointer;font-size:14px"><input type="checkbox" style="width:16px;height:16px;accent-color:#2563eb;flex-shrink:0"> Payer-specific billing requirements verified</label>
+      </div>
+
+      <!-- Final Policy Box -->
+      <div style="background:linear-gradient(135deg,#0d2d4f 0%,#1e3a5f 100%);border-radius:12px;padding:18px 22px;margin-top:16px;color:#fff">
+        <div style="font-size:15px;font-weight:700;margin-bottom:10px;color:#93c5fd">📌 Final Policy</div>
+        <p style="margin:0 0 10px;font-size:14px;line-height:1.65;color:#e2e8f0">NDC documentation should be completed <strong style="color:#fbbf24">at the time of medication administration</strong> rather than waiting until the billing team identifies missing information.</p>
+        <p style="margin:0;font-size:14px;line-height:1.65;color:#e2e8f0">The <strong style="color:#fbbf24">clinical team</strong> is responsible for capturing accurate medication details. The <strong style="color:#fbbf24">billing team</strong> is responsible for verifying that information before claim submission. This process establishes consistent documentation, improves claim accuracy, reduces avoidable denials, and maintains a reliable record for future audits.</p>
+      </div>
+    </div>
+  </div>
 
 </div>
 
@@ -14930,6 +15888,69 @@ body:not(.is-admin) .ovc[onclick*="'results'"],body:not(.is-admin) .ovc[onclick*
     </div>
   </div>
 
+  <!-- ── CA Insurance Coverage & Eligibility ── -->
+  <div class="acc-wrap">
+    <div class="acc-hdr open" onclick="tog(this)" style="border-left:5px solid #1e3a5f">
+      <span>🏥 Insurance Coverage &amp; Eligibility Rules for Cognitive Assessments (Dec 2026)</span><span class="acc-arr">▼</span>
+    </div>
+    <div class="acc-body" style="display:block">
+      <div style="background:#fef2f2;border-radius:8px;padding:12px 14px;border-left:4px solid #dc2626;margin-bottom:14px;font-size:14px">
+        🚨 No CA starts without <strong>provider approval</strong> and a <strong>confirmed prior authorization</strong>, unless the patient's plan doesn't require one. There is no urgent reason to do a same-day CA without authorization.
+      </div>
+
+      <div style="font-weight:700;color:#374151;margin-bottom:8px;font-size:14px">Insurance Coverage by Plan</div>
+      <div style="overflow-x:auto;margin-bottom:14px">
+        <table style="width:100%;border-collapse:collapse;font-size:13.5px">
+          <thead>
+            <tr style="background:#1e3a5f;color:#fff">
+              <th style="padding:9px 12px;text-align:left;border:1px solid #3b82f6">Plan Group</th>
+              <th style="padding:9px 12px;text-align:left;border:1px solid #3b82f6">Plans</th>
+              <th style="padding:9px 12px;text-align:left;border:1px solid #3b82f6">What's Allowed</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr style="background:#f0fdf4"><td style="padding:9px 12px;border:1px solid #bbf7d0;font-weight:600;color:#166534">✅ Accepted</td><td style="padding:9px 12px;border:1px solid #bbf7d0">Medicare, United Healthcare</td><td style="padding:9px 12px;border:1px solid #bbf7d0">Full CA with provider approval</td></tr>
+            <tr><td style="padding:9px 12px;border:1px solid #fde68a;font-weight:600;color:#92400e">⚡ Conditional</td><td style="padding:9px 12px;border:1px solid #fde68a">Medicaid, Tricare, CareFirst</td><td style="padding:9px 12px;border:1px solid #fde68a">Full CA <strong>only after prior authorization</strong></td></tr>
+            <tr style="background:#fef2f2"><td style="padding:9px 12px;border:1px solid #fca5a5;font-weight:600;color:#9f1239">🚫 Not Accepted</td><td style="padding:9px 12px;border:1px solid #fca5a5">Wellpoint, Johns Hopkins plans, ETRA</td><td style="padding:9px 12px;border:1px solid #fca5a5">MMSE only, until prior authorization is obtained</td></tr>
+            <tr><td style="padding:9px 12px;border:1px solid #d1d5db;font-weight:600">🚗 Motor vehicle accident</td><td style="padding:9px 12px;border:1px solid #d1d5db">Any plan</td><td style="padding:9px 12px;border:1px solid #d1d5db">MMSE only</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div style="font-weight:700;color:#374151;margin-bottom:8px;font-size:14px">Who Is Eligible</div>
+      <p style="font-size:13.5px;color:#374151;margin-bottom:8px">Indications include memory changes (Alzheimer's, amnesia), neurological conditions (Parkinson's, concussion), sensory problems (vertigo, hearing loss), and mental health conditions (anxiety, depression, ADHD, PTSD, OCD).</p>
+      <div style="background:#fef3c7;border-radius:8px;padding:11px 14px;border-left:4px solid #d97706;font-size:13.5px;margin-bottom:12px">
+        <strong>Avoid CAs for:</strong> functionally illiterate patients; truck drivers (a cognitive impairment label can affect their CDL license); patients whose personality disorder, anxiety or depression would make the result unreliable per Dr. Mir. The <strong>provider decides</strong>.
+      </div>
+
+      <div style="font-weight:700;color:#374151;margin-bottom:8px;font-size:14px">How Often</div>
+      <ul style="margin:0 0 12px;padding-left:20px;font-size:13.5px;color:#374151;line-height:1.75">
+        <li><strong>Every 6 months:</strong> patients with cognitive impairment, or who failed a CA 3–6 months ago</li>
+        <li><strong>Every year:</strong> stable memory impairment and normal results — a normal CA isn't repeated within a year without provider documentation</li>
+        <li>A failed test caused by computer or technical problems is flagged to the provider, who decides whether to repeat it</li>
+      </ul>
+
+      <div style="background:#fef2f2;border-radius:8px;padding:11px 14px;border-left:4px solid #dc2626;font-size:13.5px">
+        If a CA is done without prior auth, add a <strong>special-case alert to the chart</strong> so billing can review (the practice writes off these claims rather than billing patients). Report pushback from providers or MAs on these rules directly to <strong>Dr. Sarim Mir</strong>.
+      </div>
+    </div>
+  </div>
+
+  <!-- ── MA's Role in CAs ── -->
+  <div class="acc-wrap">
+    <div class="acc-hdr" onclick="tog(this)" style="border-left:5px solid #4c1d95">
+      <span>🧠 MA's Role in Cognitive Assessments (Dec 2026)</span><span class="acc-arr">▶</span>
+    </div>
+    <div class="acc-body">
+      <ul style="margin:0;padding-left:20px;font-size:14px;color:#374151;line-height:1.8">
+        <li>Remind providers which patients are due, build the daily list with the covering diagnosis, and check insurance</li>
+        <li>Screen the schedule for patients with past memory complaints or a related diagnosis — a patient coming in specifically for cognitive problems needs <strong>no extra provider permission</strong> to be screened</li>
+        <li>MAs <strong>never start or skip a CA on their own</strong>. When unsure about authorization or coverage, ask the documentation department</li>
+        <li>A failed test caused by computer or technical problems is flagged to the provider, who decides whether to repeat it</li>
+      </ul>
+    </div>
+  </div>
+
 
 </div>
 
@@ -17906,6 +18927,87 @@ document.addEventListener('DOMContentLoaded',function(){
     </div>
   </div>
 
+  <!-- ── Team Meeting Lessons: SBAR Format & Refill Workflow ── -->
+  <div class="acc-wrap">
+    <div class="acc-hdr open" onclick="tog(this)" style="border-left:5px solid #0d9488">
+      <span>📝 Team Meeting Lessons — SBAR Format &amp; Refill Workflow (Nov–Dec 2026)</span><span class="acc-arr">▼</span>
+    </div>
+    <div class="acc-body" style="display:block">
+      <p style="margin-bottom:12px">Every patient-call task is written in SBAR so the provider or MA can act on it in seconds. <em>(Nov 30)</em></p>
+
+      <!-- SBAR Table -->
+      <div style="overflow-x:auto;margin-bottom:16px">
+        <table style="width:100%;border-collapse:collapse;font-size:13.5px">
+          <thead>
+            <tr style="background:#0d4f3c;color:#fff">
+              <th style="padding:9px 12px;text-align:left;border:1px solid #0d9488">Part</th>
+              <th style="padding:9px 12px;text-align:left;border:1px solid #0d9488">What it holds</th>
+              <th style="padding:9px 12px;text-align:left;border:1px solid #0d9488">Refill example</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr style="background:#f0fdf4"><td style="padding:9px 12px;border:1px solid #bbf7d0;font-weight:700">Situation</td><td style="padding:9px 12px;border:1px solid #bbf7d0">The main concern</td><td style="padding:9px 12px;border:1px solid #bbf7d0">Pharmacy hasn't received the refill request</td></tr>
+            <tr><td style="padding:9px 12px;border:1px solid #bbf7d0;font-weight:700">Background</td><td style="padding:9px 12px;border:1px solid #bbf7d0">Relevant history and timeline</td><td style="padding:9px 12px;border:1px solid #bbf7d0">Last encounter and order date</td></tr>
+            <tr style="background:#f0fdf4"><td style="padding:9px 12px;border:1px solid #bbf7d0;font-weight:700">Assessment</td><td style="padding:9px 12px;border:1px solid #bbf7d0">What staff observed or confirmed</td><td style="padding:9px 12px;border:1px solid #bbf7d0">Patient is running out of medication</td></tr>
+            <tr><td style="padding:9px 12px;border:1px solid #bbf7d0;font-weight:700">Recommendation</td><td style="padding:9px 12px;border:1px solid #bbf7d0">The action needed</td><td style="padding:9px 12px;border:1px solid #bbf7d0">Provider to review and send the refill</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Keep it short -->
+      <div style="background:#f0fdf4;border-radius:8px;padding:14px 16px;border-left:4px solid #0d9488;margin-bottom:14px">
+        <div style="font-weight:700;color:#0d4f3c;margin-bottom:8px">✂️ Keep It Short</div>
+        <ul style="margin:0;padding-left:18px;font-size:14px;color:#374151;line-height:1.75">
+          <li>A refill request is <strong>one or two lines</strong>. Other clinical concerns: four or five lines at most.</li>
+          <li>Schedulers handle 50–100 tasks a day. Leave out stories that don't change the action.</li>
+          <li>If the patient can't name the drug, ask them to read the bottle or call back. Write <strong>"unspecified"</strong> for a dose you can't confirm.</li>
+        </ul>
+      </div>
+
+      <!-- Red Flags -->
+      <div style="font-weight:700;color:#374151;margin-bottom:8px;font-size:14px">🚨 Red Flags — Escalate, Don't Task</div>
+      <p style="font-size:14px;color:#374151;margin-bottom:10px">Ask about chest pain, shortness of breath, sudden weakness or numbness, vision changes, confusion, face drooping, and symptoms getting worse.</p>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px">
+        <div style="background:#fef2f2;border-radius:8px;padding:12px 14px;border-left:4px solid #dc2626;font-size:14px">
+          <strong style="color:#9f1239">🚨 Emergency</strong> — Stroke signs, seizure &gt;5 minutes, trouble breathing, chest pain, suicidal thoughts: tell the patient to <strong>hang up and call 911</strong>, then notify the provider right away.
+        </div>
+        <div style="background:#fff7ed;border-radius:8px;padding:12px 14px;border-left:4px solid #ea580c;font-size:14px">
+          <strong style="color:#9a3412">⚡ Urgent</strong> — Text the MA or provider.
+        </div>
+        <div style="background:#eff6ff;border-radius:8px;padding:12px 14px;border-left:4px solid #2563eb;font-size:14px">
+          <strong style="color:#1e3a5f">📋 Routine</strong> — Normal task tracking.
+        </div>
+      </div>
+      <div style="background:#fef9c3;border-radius:8px;padding:10px 14px;border-left:4px solid #ca8a04;font-size:13.5px;margin-bottom:14px">
+        💡 <em>"A burning sensation alone is not a red flag. Facial drooping or complete numbness is."</em>
+      </div>
+
+      <!-- Refill Workflow -->
+      <div style="font-weight:700;color:#374151;margin-bottom:8px;font-size:14px">💊 Refill Workflow</div>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <div style="display:flex;gap:10px;align-items:flex-start;background:#f0fdf4;border-radius:8px;padding:10px 12px;font-size:14px">
+          <div style="background:#0d9488;color:#fff;border-radius:50%;width:24px;height:24px;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0;font-size:12px">1</div>
+          <div>Confirm the clinic prescribed the medication</div>
+        </div>
+        <div style="display:flex;gap:10px;align-items:flex-start;background:#f0fdf4;border-radius:8px;padding:10px 12px;font-size:14px">
+          <div style="background:#0d9488;color:#fff;border-radius:50%;width:24px;height:24px;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0;font-size:12px">2</div>
+          <div>Check remaining refills and whether the patient has at least a <strong>2–3 day supply</strong></div>
+        </div>
+        <div style="display:flex;gap:10px;align-items:flex-start;background:#f0fdf4;border-radius:8px;padding:10px 12px;font-size:14px">
+          <div style="background:#0d9488;color:#fff;border-radius:50%;width:24px;height:24px;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0;font-size:12px">3</div>
+          <div>Confirm the pharmacy and look for an upcoming appointment</div>
+        </div>
+        <div style="display:flex;gap:10px;align-items:flex-start;background:#f0fdf4;border-radius:8px;padding:10px 12px;font-size:14px">
+          <div style="background:#0d9488;color:#fff;border-radius:50%;width:24px;height:24px;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0;font-size:12px">4</div>
+          <div>Send the findings to the provider with a clear recommendation to send the refill</div>
+        </div>
+      </div>
+      <div style="background:#eff6ff;border-radius:8px;padding:10px 14px;border-left:4px solid #2563eb;font-size:13.5px;margin-top:10px">
+        ⏱️ Normal turnaround for a refill is <strong>48 hours</strong>.
+      </div>
+    </div>
+  </div>
+
 </div><!-- end panel-sbar -->
 
 <!-- ===== QUIZ CENTER ===== -->
@@ -18989,7 +20091,7 @@ let stimer;
 
 function buildIndex(){
   srIndex=[];
-  const TAB_LABELS={ov:'Overview',about:'About Us',fd:'Front Desk',ma:'Medical Assistants',sc:'Schedulers',ref:'Referrals & Records',labs:'Labs & Imaging',ops:'Operations & Compliance',qi:'Quality Improvement',inf:'Infusions',ck:'Daily Checklists',hipaa:'HIPAA & Privacy',billing:'Billing',pa:'Prior Authorization',cm:'Care Management',cog:'Cognitive Assessment',map:'Medication Assistance',rx:'Pharmacy Contacts',fml:'Formulary Tool',dir:'Phone Directory',portal:'Patient Portal',support:'Support Contacts',sbar:'SBAR',results:'Quiz Results',b12:'B-12 Administration'};
+  const TAB_LABELS={ov:'Overview',about:'About Us',fd:'Front Desk',ma:'Medical Assistants',sc:'Schedulers',ref:'Referrals & Records',labs:'Labs & Imaging',ops:'Operations & Compliance',qi:'Quality Improvement',inf:'Infusions',ck:'Daily Checklists',hipaa:'HIPAA & Privacy',billing:'Billing',pa:'Prior Authorization',cm:'Care Management',cog:'Cognitive Assessment',map:'Medication Assistance',rx:'Pharmacy Contacts',fml:'Formulary Tool',dir:'Phone Directory',portal:'Patient Portal',support:'Support Contacts',sbar:'SBAR',results:'Quiz Results',b12:'B-12 Administration',ndc:'NDC Documentation'};
   document.querySelectorAll('.tab-panel').forEach(function(panel){
     var tabId=panel.id.replace('panel-','');
     var tabLabel=TAB_LABELS[tabId]||tabId;
