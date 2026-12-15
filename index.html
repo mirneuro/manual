@@ -20832,8 +20832,8 @@ function dbqLoad(){
     });
     if(Object.keys(busy).length)return;
     list.forEach(function(q){const p='dbq'+q.id;gqData[p]=[];gqExtraTitles[p]=q.title;});
-    // Departments with a built-in quiz: the Quiz Builder questions are added to that quiz's question pool
-    // (no separate quiz). Other departments get a dropdown of their own.
+    // Departments with a built-in quiz: each Quiz Builder quiz is listed as a separate quiz under the built-in
+    // one, inside the same department dropdown. Other departments get a dropdown of their own.
     document.querySelectorAll('.dbq-dept-extra,.dbq-more-badge,.gq-ai-note').forEach(function(el){el.remove();});
     const byDept={};
     list.forEach(function(q){const d=q.department||'General / All Staff';(byDept[d]=byDept[d]||[]).push(q);});
@@ -20842,10 +20842,10 @@ function dbqLoad(){
       const qs=byDept[dept],pfx=DBQ_DEPT_QUIZ[dept];
       const start=pfx&&document.getElementById('gq-'+pfx+'-start');
       if(start){
-        const n=qs.reduce(function(t,q){return t+(q.question_count||0);},0);
-        start.closest('.acc').querySelector(':scope > .ah .at').insertAdjacentHTML('beforeend',' <span class="badge bi dbq-more-badge">+'+n+' new questions</span>');
-        const btn=start.querySelector('button');
-        if(btn)btn.insertAdjacentHTML('beforebegin','<div class="gq-ai-note">✨ Includes '+n+' new question'+(n===1?'':'s')+' · every attempt gets a different mix</div>');
+        const acc=start.closest('.acc');
+        acc.querySelector(':scope > .ah .at').insertAdjacentHTML('beforeend',' <span class="badge bi dbq-more-badge">+'+qs.length+' more quiz'+(qs.length===1?'':'zes')+'</span>');
+        acc.querySelector(':scope > .ab').insertAdjacentHTML('beforeend','<div class="dbq-dept-extra"><div class="dbq-dept-title">More '+qbEsc(dept)+' quizzes</div>'+
+          qs.map(function(q){return dbqBlock('dbq'+q.id,q);}).join('')+'</div>');
       }else{
         const blocks=qs.map(function(q){return dbqBlock('dbq'+q.id,q);}).join('');
         own+='<div class="acc"><div class="ah" onclick="tog(this)"><div class="at"><div class="si ig">🎓</div>'+qbEsc(dept)+' Quiz'+(qs.length===1?'':'zes')+
