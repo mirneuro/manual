@@ -21083,8 +21083,8 @@ function examSaveResult(){
   const cur=EXAM_CUR;EXAM_CUR=null;
   if(!cur)return;
   attRecord(cur.title);
-  if(EXAM_LAST.ended){setTimeout(myResultsLoad,800);return;}
-  examApi('finish',{attempt:cur.attempt}).then(function(){setTimeout(myResultsLoad,300);},function(e){
+  if(EXAM_LAST.ended){setTimeout(function(){myResultsLoad();attLoad();},800);return;}
+  examApi('finish',{attempt:cur.attempt}).then(function(){setTimeout(function(){myResultsLoad();attLoad();},300);},function(e){
     alert('Your result could not be saved: '+e.message+' Please tell your supervisor.');
   });
 }
@@ -22272,10 +22272,12 @@ const ATT_MAX=2;
 const EXAM={on:false,el:null,left:0,ended:false,reason:'',finish:null,title:'',lastHit:0};
 let EXAM_LAST={left:0,ended:false,reason:''};
 let ATT_USED={}; // quiz title -> attempts used by the signed-in person
+let ATT_BEST={}; // quiz title -> their best score so far (%)
 function attLoad(){
-  if(!AUTH_USER||authIsAdmin()){ATT_USED={};attRender();return;}
+  if(!AUTH_USER||authIsAdmin()){ATT_USED={};ATT_BEST={};attRender();return;}
   fetch('/api/quiz-results?mine=true',{credentials:'same-origin'}).then(function(r){return r.ok?r.json():{results:[]};}).then(function(d){
-    const m={};(d.results||[]).forEach(function(r){m[r.quiz]=(m[r.quiz]||0)+1;});ATT_USED=m;attRender();
+    const m={},b={};(d.results||[]).forEach(function(r){m[r.quiz]=(m[r.quiz]||0)+1;b[r.quiz]=Math.max(b[r.quiz]||0,r.score);});
+    ATT_USED=m;ATT_BEST=b;attRender();
   }).catch(function(){});
 }
 function attRecord(title){ATT_USED[title]=(ATT_USED[title]||0)+1;attRender();}
@@ -22298,13 +22300,17 @@ function attRender(){
   const staff=AUTH_USER&&!authIsAdmin();
   attQuizzes().forEach(function(q){
     let n=q.btn.parentNode.querySelector(':scope > .att-note');
-    if(!staff){if(n)n.remove();q.btn.style.display='';return;}
+    if(!q.btn.dataset.label)q.btn.dataset.label=q.btn.textContent;
+    if(!staff){if(n)n.remove();q.btn.style.display='';q.btn.textContent=q.btn.dataset.label;return;}
     if(!n){n=document.createElement('div');n.className='att-note';q.btn.insertAdjacentElement('beforebegin',n);}
-    const left=attLeft(q.title);
+    const left=attLeft(q.title),best=ATT_BEST[q.title];
     n.classList.toggle('none',left<=0);
     n.innerHTML=left<=0?'✓ You have used both tries for this quiz. See your results in <a href="#myresults" onclick="swId(\'myresults\');return false">My Quiz Results</a>.'
-      :(left<ATT_MAX?'🔁 Last try (2nd of 2) — your best score counts':'⚠️ 2 tries per quiz — the 2nd try is optional')+' · 🔒 Exam mode: leaving the quiz screen once = warning, twice = the quiz ends';
+      :(left<ATT_MAX?'🔁 You can retake this quiz once more (last try)'+(best!=null?' · your 1st try: '+best+'%':'')+' — your best score counts'
+        :'⚠️ 2 tries per quiz — the 2nd try is optional')+' · 🔒 Exam mode: leaving the quiz screen once = warning, twice = the quiz ends';
     q.btn.style.display=left<=0?'none':'';
+    // after the 1st try the start button becomes the Retake button
+    q.btn.textContent=left>0&&left<ATT_MAX?'🔁 Retake Quiz (last try) →':q.btn.dataset.label;
   });
   attRetakes().forEach(function(q){
     document.querySelectorAll(q.sel).forEach(function(b){
