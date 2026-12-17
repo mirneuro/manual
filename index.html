@@ -245,6 +245,18 @@ body.exam-active .exam-on > .ab{display:block!important;max-width:860px;margin:0
 body.exam-active #to-top{display:none!important;}
 .exam-bar{position:sticky;top:0;z-index:2;background:#7f1d1d;color:#fff;padding:10px 18px;display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;font-size:13.5px;font-weight:600;}
 .exam-bar .exam-left{background:#fff;color:#7f1d1d;border-radius:99px;padding:2px 10px;font-weight:800;}
+/* The website's own message / confirm boxes (instead of the browser's alert, confirm and prompt) */
+#site-dialog{position:fixed;inset:0;z-index:10050;background:rgba(15,23,42,.55);display:none;align-items:center;justify-content:center;padding:20px;}
+#site-dialog.open{display:flex;}
+#site-dialog .box{background:#fff;border-radius:14px;max-width:440px;width:100%;padding:22px 24px 18px;box-shadow:0 20px 60px rgba(0,0,0,.35);text-align:left;}
+#site-dialog h3{margin:0 0 10px;font-size:18px;color:var(--primary);}
+#site-dialog .msg{font-size:14.5px;line-height:1.55;color:#334155;white-space:pre-line;overflow-wrap:anywhere;max-height:55vh;overflow-y:auto;}
+#site-dialog input{display:block;width:100%;box-sizing:border-box;margin-top:12px;padding:9px 12px;border:2px solid #cbd5e1;border-radius:8px;font-size:15px;}
+#site-dialog .btns{display:flex;justify-content:flex-end;gap:10px;margin-top:20px;}
+#site-dialog .btns button{border:none;border-radius:8px;padding:10px 20px;font-size:14px;font-weight:700;cursor:pointer;}
+#site-dialog .ok{background:var(--primary);color:#fff;}
+#site-dialog .ok.danger{background:#dc2626;}
+#site-dialog .cancel{background:#e2e8f0;color:#334155;}
 #exam-warn{position:fixed;inset:0;z-index:10001;background:rgba(15,23,42,.85);display:none;align-items:center;justify-content:center;padding:20px;}
 #exam-warn .box{background:#fff;border-radius:14px;max-width:460px;width:100%;padding:26px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.4);}
 #exam-warn h3{color:#b91c1c;margin:0 0 10px;font-size:20px;}
@@ -333,7 +345,7 @@ body:not(.is-admin) .ovc[onclick*="'results'"],body:not(.is-admin) .ovc[onclick*
   <button id="nav-menu" type="button" aria-label="Open menu" aria-controls="side-nav" onclick="navDrawer()">☰</button>
   <div class="brand"><h1>🧠 Mir Neurology & Spine Center</h1><p>Comprehensive Segment-Wise Staff Training & Operations Manual</p></div>
   <div class="search-wrap">
-    <input id="si" type="text" placeholder="🔍  Search manual…" oninput="doSearch(this.value)">
+    <input id="si" type="text" name="manual-search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="🔍  Search manual…" oninput="siInput(this)">
     <button id="clr" onclick="clearS()">✕ Clear</button>
     <div class="search-hint">Tip: press <strong>/</strong> to search from anywhere</div>
   </div>
@@ -17051,7 +17063,7 @@ body:not(.is-admin) .ovc[onclick*="'results'"],body:not(.is-admin) .ovc[onclick*
 function pvLoad(){try{return JSON.parse(localStorage.getItem('pdmp_providers')||'[]');}catch(e){return[];}}
 function pvSave(){
   var name=document.getElementById('pv-name').value.trim();
-  if(!name){alert('Provider name is required.');return;}
+  if(!name){siteAlert('Provider name is required.');return;}
   var providers=pvLoad();
   var idx=providers.findIndex(function(p){return p.name===name;});
   var entry={name:name,npi:document.getElementById('pv-npi').value.trim(),role:document.getElementById('pv-role').value.trim(),md:document.getElementById('pv-md').value,wv:document.getElementById('pv-wv').value,del:document.getElementById('pv-del').value,notes:document.getElementById('pv-notes').value.trim(),updated:new Date().toLocaleDateString()};
@@ -17061,7 +17073,7 @@ function pvSave(){
   ['pv-md','pv-wv','pv-del'].forEach(function(id){document.getElementById(id).selectedIndex=0;});
   pvRender();clProviders();
 }
-function pvDelete(name){if(!confirm('Remove '+name+'?'))return;var p=pvLoad().filter(function(x){return x.name!==name;});localStorage.setItem('pdmp_providers',JSON.stringify(p));pvRender();clProviders();}
+async function pvDelete(name){if(!await siteConfirm('Remove '+name+' from the provider roster?',{ok:'Remove',danger:true}))return;var p=pvLoad().filter(function(x){return x.name!==name;});localStorage.setItem('pdmp_providers',JSON.stringify(p));pvRender();clProviders();}
 function pvRender(){
   var providers=pvLoad();
   var el=document.getElementById('pv-list');
@@ -17086,7 +17098,7 @@ function clLoad(){try{return JSON.parse(localStorage.getItem('pdmp_log')||'[]');
 function clSave(){
   var pt=document.getElementById('cl-pt').value.trim();
   var dt=document.getElementById('cl-date').value;
-  if(!pt||!dt){alert('Patient name and date are required.');return;}
+  if(!pt||!dt){siteAlert('Patient name and date are required.');return;}
   var logs=clLoad();
   var entry={id:Date.now(),date:dt,patient:pt,dob:document.getElementById('cl-dob').value,provider:document.getElementById('cl-prov').value,state:document.getElementById('cl-state').value,by:document.getElementById('cl-by').value.trim(),next:document.getElementById('cl-next').value,notes:document.getElementById('cl-notes').value.trim()};
   logs.unshift(entry);
@@ -17096,7 +17108,7 @@ function clSave(){
   clRender();
 }
 function clDelete(id){var logs=clLoad().filter(function(x){return x.id!==id;});localStorage.setItem('pdmp_log',JSON.stringify(logs));clRender();}
-function clClear(){if(!confirm('Delete ALL check log entries? This cannot be undone.'))return;localStorage.removeItem('pdmp_log');clRender();}
+async function clClear(){if(!await siteConfirm('Delete ALL check log entries? This cannot be undone.',{ok:'Delete all',danger:true}))return;localStorage.removeItem('pdmp_log');clRender();}
 function clRender(){
   var logs=clLoad();
   var filter=(document.getElementById('cl-filter')||{}).value||'';
@@ -19366,7 +19378,7 @@ document.addEventListener('DOMContentLoaded',function(){
     <div style="font-size:64px;margin-bottom:16px">🔐</div>
     <div style="font-size:22px;font-weight:700;color:var(--primary);margin-bottom:8px">Admin Access Required</div>
     <div style="font-size:14px;color:var(--muted);margin-bottom:24px">Enter the admin password to view quiz results.</div>
-    <input id="results-pw" type="password" placeholder="Enter password" onkeydown="if(event.key==='Enter')resultsUnlock()"
+    <input id="results-pw" type="password" autocomplete="new-password" placeholder="Enter password" onkeydown="if(event.key==='Enter')resultsUnlock()"
       style="width:100%;padding:12px 16px;border:2px solid #cbd5e1;border-radius:8px;font-size:16px;text-align:center;box-sizing:border-box;margin-bottom:12px;letter-spacing:.2em">
     <div id="results-pw-err" style="color:#dc2626;font-size:13px;min-height:18px;margin-bottom:10px"></div>
     <button onclick="resultsUnlock()" style="background:var(--primary);color:#fff;border:none;border-radius:8px;padding:12px 36px;font-size:15px;font-weight:700;cursor:pointer;width:100%">Unlock →</button>
@@ -19465,7 +19477,7 @@ document.addEventListener('DOMContentLoaded',function(){
     <div style="font-size:64px;margin-bottom:16px">🛠️</div>
     <div style="font-size:22px;font-weight:700;color:var(--primary);margin-bottom:8px">Admin Access Required</div>
     <div style="font-size:14px;color:var(--muted);margin-bottom:24px">Enter the admin password to manage training material and quizzes.</div>
-    <input id="qb-pw" type="password" placeholder="Enter password" onkeydown="if(event.key==='Enter')qbUnlock()"
+    <input id="qb-pw" type="password" autocomplete="new-password" placeholder="Enter password" onkeydown="if(event.key==='Enter')qbUnlock()"
       style="width:100%;padding:12px 16px;border:2px solid #cbd5e1;border-radius:8px;font-size:16px;text-align:center;box-sizing:border-box;margin-bottom:12px;letter-spacing:.2em">
     <div id="qb-pw-err" style="color:#dc2626;font-size:13px;min-height:18px;margin-bottom:10px"></div>
     <button onclick="qbUnlock()" style="background:var(--primary);color:#fff;border:none;border-radius:8px;padding:12px 36px;font-size:15px;font-weight:700;cursor:pointer;width:100%">Unlock →</button>
@@ -20055,6 +20067,46 @@ document.addEventListener('DOMContentLoaded',function(){
 </div><!-- end .content -->
 
 <script>
+// ── Website dialogs (used instead of the browser's alert / confirm / prompt boxes) ──
+// siteAlert(msg) → Promise; siteConfirm(msg) → Promise<boolean>; sitePrompt(msg) → Promise<text or null>.
+// opts: title, ok and cancel (button text), danger (red OK button, for deleting), value (the prompt's starting text).
+let SITE_DLG=null; // closes the open dialog: SITE_DLG(true) = OK, SITE_DLG(false) = Cancel
+function siteDialog(kind,msg,opts){
+  opts=opts||{};
+  let el=document.getElementById('site-dialog');
+  if(!el){
+    document.body.insertAdjacentHTML('beforeend','<div id="site-dialog" role="dialog" aria-modal="true"><div class="box"><h3></h3><div class="msg"></div>'+
+      '<input type="text" autocomplete="off" spellcheck="false"><div class="btns"><button type="button" class="cancel"></button><button type="button" class="ok"></button></div></div></div>');
+    el=document.getElementById('site-dialog');
+    el.querySelector('.ok').onclick=function(){if(SITE_DLG)SITE_DLG(true);};
+    el.querySelector('.cancel').onclick=function(){if(SITE_DLG)SITE_DLG(false);};
+    el.addEventListener('keydown',function(e){
+      if(e.key==='Escape'){e.preventDefault();if(SITE_DLG)SITE_DLG(false);}
+      else if(e.key==='Enter'&&e.target.tagName!=='BUTTON'){e.preventDefault();if(SITE_DLG)SITE_DLG(true);}
+    });
+  }
+  if(SITE_DLG)SITE_DLG(false); // a new dialog replaces one that is still open
+  const inp=el.querySelector('input'),ok=el.querySelector('.ok'),cancel=el.querySelector('.cancel');
+  el.querySelector('h3').textContent=opts.title||(kind==='alert'?'Notice':'Please confirm');
+  el.querySelector('.msg').textContent=String(msg==null?'':msg);
+  inp.style.display=kind==='prompt'?'':'none';inp.value=opts.value||'';
+  ok.textContent=opts.ok||'OK';ok.classList.toggle('danger',!!opts.danger);
+  cancel.textContent=opts.cancel||'Cancel';cancel.style.display=kind==='alert'?'none':'';
+  const back=document.activeElement;
+  el.classList.add('open');
+  (kind==='prompt'?inp:ok).focus();
+  return new Promise(function(resolve){
+    SITE_DLG=function(yes){
+      SITE_DLG=null;el.classList.remove('open');
+      if(back&&back.focus&&document.contains(back)){try{back.focus();}catch(e){}}
+      resolve(kind==='prompt'?(yes?inp.value:null):kind==='confirm'?yes:undefined);
+    };
+  });
+}
+function siteAlert(msg,opts){return siteDialog('alert',msg,opts);}
+function siteConfirm(msg,opts){return siteDialog('confirm',msg,opts);}
+function sitePrompt(msg,opts){return siteDialog('prompt',msg,opts);}
+
 function sw(id,btn){
   document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
   document.querySelectorAll('.tb').forEach(b=>b.classList.remove('active'));
@@ -20110,6 +20162,12 @@ function buildIndex(){
   });
 }
 
+// The browser's password manager can put the signed-in username into the search box. Only text typed (or pasted)
+// while the box has the cursor counts; anything filled in by the browser is cleared, so the box stays empty.
+function siInput(el){if(document.activeElement!==el){el.value='';doSearch('');return;}doSearch(el.value);}
+['load','pageshow'].forEach(function(t){window.addEventListener(t,function(){
+  const s=document.getElementById('si');if(s&&s.value&&document.activeElement!==s)clearS();
+});});
 function doSearch(v){
   clearTimeout(stimer);
   var clr=document.getElementById('clr');
@@ -20244,10 +20302,10 @@ function hqEnableName(){
   btn.style.cursor=ok?'pointer':'not-allowed';
 }
 
-function hqStart(){
+async function hqStart(){
   const name=document.getElementById('hq-name').value.trim();
   if(!name)return;
-  if(!attCanStart('HIPAA & Privacy'))return;
+  if(!await attCanStart('HIPAA & Privacy'))return;
   examBegin('hipaa',document.getElementById('hq-start-btn')).then(function(d){
     hqData.splice(0,hqData.length,...d.questions);
     hqState={name,current:0,correct:0,answers:[]};
@@ -20286,7 +20344,7 @@ function hqAnswer(idx,el){
   opts.forEach(d=>{d.dataset.locked='1';d.style.cursor='default';});
   hqState.busy=true;
   examAnswer(hqState.current,idx).then(function(r){hqState.busy=false;hqAnswered(idx,el,opts,r);},function(e){
-    hqState.busy=false;alert(e.message);opts.forEach(d=>{delete d.dataset.locked;d.style.cursor='pointer';});
+    hqState.busy=false;siteAlert(e.message);opts.forEach(d=>{delete d.dataset.locked;d.style.cursor='pointer';});
   });
 }
 function hqAnswered(idx,el,opts,q){
@@ -20486,11 +20544,11 @@ const gqBank={},gqPerAttempt={},gqAiBank={};
 
 function gqInit(pfx){if(!gqState[pfx])gqState[pfx]={current:0,correct:0,picked:null,done:false};}
 
-function gqStart(pfx){
+async function gqStart(pfx){
   gqInit(pfx);
   const name=(document.getElementById('gq-'+pfx+'-name')||{}).value||'';
-  if(!name.trim()){alert('Please enter your name to begin.');return;}
-  if(!attCanStart(GQ_TITLES[pfx]||gqExtraTitles[pfx]||pfx))return;
+  if(!name.trim()){siteAlert('Please enter your name to begin.');return;}
+  if(!await attCanStart(GQ_TITLES[pfx]||gqExtraTitles[pfx]||pfx))return;
   const st=document.getElementById('gq-'+pfx+'-start');
   examBegin(pfx,st&&st.querySelector('button')).then(function(d){
     gqData[pfx]=d.questions;
@@ -20533,7 +20591,7 @@ function gqPick(pfx,idx){
     if(r.correct)s.correct++;
     document.getElementById('gq-'+pfx+'-fb').textContent=(r.correct?'✅ Correct!':'❌ Incorrect — correct answer: '+q.opts[r.ans])+(r.exp?' — '+r.exp:'');
     document.getElementById('gq-'+pfx+'-nxt').style.display='inline-block';
-  },function(e){s.picked=null;opts.forEach(b=>{b.disabled=false;});alert(e.message);});
+  },function(e){s.picked=null;opts.forEach(b=>{b.disabled=false;});siteAlert(e.message);});
 }
 
 function gqNext(pfx){
@@ -20850,10 +20908,10 @@ function sbarEnableName(){
   btn.disabled=!ok;btn.style.opacity=ok?'1':'0.45';btn.style.cursor=ok?'pointer':'not-allowed';
 }
 
-function sbarStart(){
+async function sbarStart(){
   const name=document.getElementById('sbar-name-inp').value.trim();
   if(!name)return;
-  if(!attCanStart('SBAR Clinical Communication'))return;
+  if(!await attCanStart('SBAR Clinical Communication'))return;
   examBegin('sbar',document.getElementById('sbar-start-btn')).then(function(d){
   sbarQState.name=name;
   sbarQuizData.splice(0,sbarQuizData.length,...d.questions);
@@ -20902,7 +20960,7 @@ function sbarAnswer(idx,el){
   allOpts.forEach(d=>{d.dataset.locked='1';d.style.cursor='default';});
   sbarQState.busy=true;
   examAnswer(sbarQState.current,idx).then(function(r){sbarQState.busy=false;sbarAnswered(idx,el,allOpts,r);},function(e){
-    sbarQState.busy=false;alert(e.message);allOpts.forEach(d=>{delete d.dataset.locked;d.style.cursor='pointer';});
+    sbarQState.busy=false;siteAlert(e.message);allOpts.forEach(d=>{delete d.dataset.locked;d.style.cursor='pointer';});
   });
 }
 function sbarAnswered(idx,el,allOpts,q){
@@ -21071,7 +21129,7 @@ function examBegin(key,btn){
     EXAM_CUR={key:key,attempt:d.attempt,title:d.title};return d;
   },function(e){
     if(btn)btn.disabled=false;
-    alert(e.message);if(e.status===409)attLoad();throw e;
+    siteAlert(e.message);if(e.status===409)attLoad();throw e;
   });
 }
 function examAnswer(index,choice){
@@ -21085,7 +21143,7 @@ function examSaveResult(){
   attRecord(cur.title);
   if(EXAM_LAST.ended){setTimeout(function(){myResultsLoad();attLoad();},800);return;}
   examApi('finish',{attempt:cur.attempt}).then(function(){setTimeout(function(){myResultsLoad();attLoad();},300);},function(e){
-    alert('Your result could not be saved: '+e.message+' Please tell your supervisor.');
+    siteAlert('Your result could not be saved: '+e.message+' Please tell your supervisor.');
   });
 }
 
@@ -21120,7 +21178,7 @@ function resultsUnlock(){
 
 function resultsRefresh(){
   if(!resultsAdminPw)return;
-  resultsFetch(resultsAdminPw).then(function(rows){resultsCache=rows;resultsSyncQuizFilter();resultsRender();},function(e){alert(e.message);});
+  resultsFetch(resultsAdminPw).then(function(rows){resultsCache=rows;resultsSyncQuizFilter();resultsRender();},function(e){siteAlert(e.message);});
 }
 
 // Adds any quiz names (e.g. Quiz Builder quizzes) that the fixed filter list doesn't cover.
@@ -21188,7 +21246,7 @@ function escH(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').rep
 function resultsExport(){
   try{
     const all=resultsCache;
-    if(!all.length){alert('No results to export.');return;}
+    if(!all.length){siteAlert('No results to export.');return;}
     // quotes doubled, and text starting with = + - @ prefixed with ' so Excel doesn't run it as a formula
     const cell=function(v){v=String(v==null?'':v);if(/^[=+\-@\t\r]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"';};
     let csv='#,Name,Quiz,Try,Score,Correct,Total,Status,Left quiz screen,Ended early,Reason,Date\n';
@@ -21199,7 +21257,7 @@ function resultsExport(){
     a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(csv);
     a.download='MirNeurology_QuizResults_'+new Date().toISOString().slice(0,10)+'.csv';
     a.click();
-  }catch(e){alert('Export failed.');}
+  }catch(e){siteAlert('Export failed.');}
 }
 
 // Numbers each person's tries at a quiz (1st, 2nd) in the order they were taken (results come oldest first).
@@ -21210,9 +21268,9 @@ function resultsTryNumbers(){
     r.tryNo=seen[k]=(seen[k]||0)+1;r.ids=[r.id];return r;
   };
 }
-function resultsDeleteOne(r,btn){
+async function resultsDeleteOne(r,btn){
   if(!resultsAdminPw||!r.id)return;
-  if(!confirm('Delete this result?\n\n'+r.name+' — '+r.quiz+' (try '+r.tryNo+')\n'+r.score+'% ('+r.correct+'/'+r.total+'), '+r.date+'\n\n'+r.name+' will get this try back and can take the quiz again. This cannot be undone.'))return;
+  if(!await siteConfirm('Delete this result?\n\n'+r.name+' — '+r.quiz+' (try '+r.tryNo+')\n'+r.score+'% ('+r.correct+'/'+r.total+'), '+r.date+'\n\n'+r.name+' will get this try back and can take the quiz again. This cannot be undone.',{title:'Delete result',ok:'Delete',danger:true}))return;
   if(btn){btn.disabled=true;btn.textContent='Deleting…';}
   Promise.all((r.ids||[r.id]).map(function(id){return fetch(RESULTS_API+'?id='+encodeURIComponent(id),{method:'DELETE',headers:resultsHdr()});}))
     .then(function(all){
@@ -21221,19 +21279,19 @@ function resultsDeleteOne(r,btn){
       resultsCache=resultsCache.filter(function(x){return x.id!==r.id;});
       resultsSyncQuizFilter();resultsRender();
     })
-    .catch(function(e){alert(e.message);if(btn){btn.disabled=false;btn.textContent='🗑 Delete';}});
+    .catch(function(e){siteAlert(e.message);if(btn){btn.disabled=false;btn.textContent='🗑 Delete';}});
 }
 
-function resultsClear(){
+async function resultsClear(){
   if(!resultsAdminPw)return;
   const n=resultsCache.length;
-  if(!n){alert('There are no results to delete.');return;}
-  const typed=prompt('This deletes ALL '+n+' quiz results for ALL staff and cannot be undone.\nTo delete a single result, use the 🗑 Delete button on its row instead.\n\nType DELETE to confirm:');
+  if(!n){siteAlert('There are no results to delete.');return;}
+  const typed=await sitePrompt('This deletes ALL '+n+' quiz results for ALL staff and cannot be undone.\nTo delete a single result, use the 🗑 Delete button on its row instead.\n\nType DELETE to confirm:',{title:'Delete all results',ok:'Delete all',danger:true});
   if(typed===null)return;
-  if(typed.trim()!=='DELETE'){alert('Nothing was deleted.');return;}
+  if(typed.trim()!=='DELETE'){siteAlert('Nothing was deleted.');return;}
   fetch(RESULTS_API+'?all=true',{method:'DELETE',headers:resultsHdr()})
     .then(function(r){if(r.status===401){authExpired();return;}if(!r.ok)throw new Error();resultsCache=[];resultsSyncQuizFilter();resultsRender();})
-    .catch(function(){alert('Could not delete results. Please try again.');});
+    .catch(function(){siteAlert('Could not delete results. Please try again.');});
 }
 
 // ── QUIZ BUILDER (admin) + DATABASE QUIZZES IN QUIZ CENTER ───────────────────
@@ -21300,7 +21358,7 @@ function qbLoad(){
     qbMaterials=r[0].materials||[];qbQuizzes=r[1].quizzes||[];
     qbRenderMaterials();qbRenderQuizzes();
     if(!qbAiTimer)qbAiLoadJobs();
-  }).catch(function(e){alert(e.message);});
+  }).catch(function(e){siteAlert(e.message);});
 }
 
 // ── File extraction ──
@@ -21472,9 +21530,9 @@ function qbResetMaterialForm(){
   qbCheckMaterial();
 }
 // Opens a saved material in the form above so its title, details or text can be corrected.
-function qbEditMaterial(id){
+async function qbEditMaterial(id){
   const form=document.getElementById('qb-m-content');
-  if(form.value.trim()&&qbMatEditId!==id&&!confirm('Replace what is in the Add Material form with this material?'))return;
+  if(form.value.trim()&&qbMatEditId!==id&&!await siteConfirm('Replace what is in the Add Material form with this material?',{ok:'Replace'}))return;
   qbApi('GET','/api/materials?id='+id).then(function(d){
     const m=d.material;
     qbResetMaterialForm();
@@ -21492,9 +21550,9 @@ function qbEditMaterial(id){
     const card=document.getElementById('qb-m-card');card.classList.add('qb-editing');
     qbCheckMaterial();
     card.scrollIntoView({behavior:'smooth',block:'start'});
-  }).catch(function(e){alert(e.message);});
+  }).catch(function(e){siteAlert(e.message);});
 }
-function qbSaveMaterial(withAi){
+async function qbSaveMaterial(withAi){
   const body={
     title:document.getElementById('qb-m-title').value.trim(),
     kind:document.getElementById('qb-m-kind').value,
@@ -21504,7 +21562,7 @@ function qbSaveMaterial(withAi){
   if(!body.content.trim()){qbMsg('qb-m-msg','Please upload a file or paste some text first.');return;}
   if(!body.title){qbMsg('qb-m-msg','Please give the material a title.');document.getElementById('qb-m-title').focus();return;}
   const phi=qbFindPhi(body.content);
-  if(phi.length&&!confirm('This text may contain patient information ('+phi.map(function(h){return h.label;}).join(', ')+').\n\nPatient details must not be stored in the manual. Save anyway only if you have checked it is not real patient data.'))return;
+  if(phi.length&&!await siteConfirm('This text may contain patient information ('+phi.map(function(h){return h.label;}).join(', ')+').\n\nPatient details must not be stored in the manual. Save anyway only if you have checked it is not real patient data.',{title:'Possible patient information',ok:'Save anyway',danger:true}))return;
   if(phi.length)body.phi_confirmed=true;
   const editing=qbMatEditId;
   if(!editing){
@@ -21573,17 +21631,17 @@ function qbViewMaterial(id){
     document.getElementById('qb-m-view-title').textContent=d.material.title;
     document.getElementById('qb-m-view-body').textContent=d.material.content;
     const v=document.getElementById('qb-m-view');v.style.display='block';v.scrollIntoView({behavior:'smooth',block:'nearest'});
-  }).catch(function(e){alert(e.message);});
+  }).catch(function(e){siteAlert(e.message);});
 }
 function qbSetMaterialStatus(id,status){
   qbApi('PUT','/api/materials?id='+id,{status:status}).then(function(d){
     qbMaterials=qbMaterials.map(function(m){return m.id===d.material.id?d.material:m;});
-  }).catch(function(e){alert(e.message);qbRenderMaterials();});
+  }).catch(function(e){siteAlert(e.message);qbRenderMaterials();});
 }
-function qbDeleteMaterial(id){
+async function qbDeleteMaterial(id){
   const m=qbMaterials.find(function(x){return x.id==id;});
-  if(!confirm('Delete the material “'+(m?m.title:id)+'”? Quizzes built from it are kept. This cannot be undone.'))return;
-  qbApi('DELETE','/api/materials?id='+id).then(function(){if(String(qbMatEditId)===String(id))qbResetMaterialForm();return qbLoad();}).catch(function(e){alert(e.message);});
+  if(!await siteConfirm('Delete the material “'+(m?m.title:id)+'”? Quizzes built from it are kept. This cannot be undone.',{ok:'Delete',danger:true}))return;
+  qbApi('DELETE','/api/materials?id='+id).then(function(){if(String(qbMatEditId)===String(id))qbResetMaterialForm();return qbLoad();}).catch(function(e){siteAlert(e.message);});
 }
 function qbQuizFromMaterial(id){
   const m=qbMaterials.find(function(x){return x.id==id;});
@@ -21622,7 +21680,7 @@ function qbAiPoll(){
       else if(j.status==='failed')failed.push(j);
     });
     qbRenderMaterials();
-    if(failed.length)alert(failed.map(function(j){return 'AI quiz for “'+(j.material_title||'material')+'” failed: '+(j.error||'unknown error');}).join('\n'));
+    if(failed.length)siteAlert(failed.map(function(j){return 'AI quiz for “'+(j.material_title||'material')+'” failed: '+(j.error||'unknown error');}).join('\n'));
     if(finished){
       return qbLoad().then(function(){
         if(qbEditorOpenWithChanges()){ // don't replace a quiz the admin is still editing
@@ -21639,23 +21697,23 @@ function qbAiPoll(){
     }
   }).then(qbAiSchedule,qbAiSchedule);
 }
-function qbAiQuiz(id,count){
+async function qbAiQuiz(id,count){
   const m=qbMaterials.find(function(x){return x.id==id;});
   const name=m?m.title:id;
   const active=qbAiJobs[String(id)];
   if(active){
-    if(!confirm('Cancel the AI quiz for “'+name+'”?'))return;
+    if(!await siteConfirm('Cancel the AI quiz for “'+name+'”?',{ok:'Cancel AI quiz',cancel:'Keep it',danger:true}))return;
     qbApi('DELETE','/api/ai-quiz?id='+active.id).then(function(){delete qbAiJobs[String(id)];qbRenderMaterials();})
-      .catch(function(e){alert(e.message);qbAiLoadJobs();});
+      .catch(function(e){siteAlert(e.message);qbAiLoadJobs();});
     return;
   }
   if(count===undefined){qbAiDialogOpen(id,name);return;} // ask how many questions first
   count=Number(count);
-  if(!(Number.isInteger(count)&&count>=QB_AI_MIN&&count<=QB_AI_MAX)){alert('Please choose a number from '+QB_AI_MIN+' to '+QB_AI_MAX+'.');return;}
+  if(!(Number.isInteger(count)&&count>=QB_AI_MIN&&count<=QB_AI_MAX)){siteAlert('Please choose a number from '+QB_AI_MIN+' to '+QB_AI_MAX+'.');return;}
   qbAiRememberCount(count);
   qbApi('POST','/api/ai-quiz',{material_id:id,count:count}).then(function(d){
     qbAiJobs[String(id)]=d.job;qbRenderMaterials();qbAiSchedule();
-  }).catch(function(e){alert(e.message);});
+  }).catch(function(e){siteAlert(e.message);});
 }
 
 // ── How many MCQs the AI generates per topic (material) ──
@@ -21728,17 +21786,17 @@ function qbRenderQuizzes(){
   }).join('');
 }
 function qbSetQuizStatus(id,status){
-  qbApi('PUT','/api/quizzes?id='+id,{status:status}).then(function(){return qbLoad();}).then(dbqLoad).catch(function(e){alert(e.message);});
+  qbApi('PUT','/api/quizzes?id='+id,{status:status}).then(function(){return qbLoad();}).then(dbqLoad).catch(function(e){siteAlert(e.message);});
 }
-function qbDeleteQuiz(id){
+async function qbDeleteQuiz(id){
   const q=qbQuizzes.find(function(x){return x.id==id;});
-  if(!confirm('Delete the quiz “'+(q?q.title:id)+'”? Staff will no longer see it. Past results stay in Quiz Results. This cannot be undone.'))return;
-  qbApi('DELETE','/api/quizzes?id='+id).then(function(){if(String(qbEditingId)===String(id))qbCloseEditor();return qbLoad();}).then(dbqLoad).catch(function(e){alert(e.message);});
+  if(!await siteConfirm('Delete the quiz “'+(q?q.title:id)+'”? Staff will no longer see it. Past results stay in Quiz Results. This cannot be undone.',{ok:'Delete',danger:true}))return;
+  qbApi('DELETE','/api/quizzes?id='+id).then(function(){if(String(qbEditingId)===String(id))qbCloseEditor();return qbLoad();}).then(dbqLoad).catch(function(e){siteAlert(e.message);});
 }
 
 // ── Quiz editor ──
-function qbEditQuiz(id,fromMaterial){
-  if(qbEditorOpenWithChanges()&&!confirm('The quiz you are editing has unsaved changes. Discard them?'))return;
+async function qbEditQuiz(id,fromMaterial){
+  if(qbEditorOpenWithChanges()&&!await siteConfirm('The quiz you are editing has unsaved changes. Discard them?',{ok:'Discard changes',danger:true}))return;
   const q=id?qbQuizzes.find(function(x){return x.id==id;}):null;
   qbEditingId=q?q.id:null;
   qbFillDeptSelects();
@@ -21787,13 +21845,13 @@ function qbAddQuestion(item){
 }
 function qbAddOption(card,value,checked){
   const wrap=card.querySelector('.qb-q-opts');
-  if(wrap.children.length>=6){alert('A question can have at most 6 options.');return;}
+  if(wrap.children.length>=6){siteAlert('A question can have at most 6 options.');return;}
   const row=document.createElement('div');row.className='qb-opt-row';
   row.innerHTML='<input type="radio" title="Correct answer"><input type="text" class="qb-opt-text" maxlength="500" placeholder="Answer option"><button class="qb-link qb-danger" type="button" title="Remove option">✕</button>';
   const radio=row.querySelector('input[type=radio]');radio.name=card.dataset.radio;radio.checked=!!checked;
   row.querySelector('.qb-opt-text').value=value||'';
   row.querySelector('button').onclick=function(){
-    if(wrap.children.length<=2){alert('A question needs at least 2 options.');return;}
+    if(wrap.children.length<=2){siteAlert('A question needs at least 2 options.');return;}
     row.remove();
   };
   wrap.appendChild(row);
@@ -21859,7 +21917,7 @@ document.addEventListener('DOMContentLoaded',function(){
   const ed=document.getElementById('qb-editor');
   if(ed)['input','change'].forEach(function(t){ed.addEventListener(t,function(){qbDirty=true;});});
 });
-function qbSaveQuiz(status){
+async function qbSaveQuiz(status){
   let questions;
   try{questions=qbCollectQuestions();}catch(e){qbMsg('qb-e-msg',e.message);return;}
   const body={
@@ -21874,7 +21932,7 @@ function qbSaveQuiz(status){
   if(!Number.isInteger(body.per_attempt)||body.per_attempt<0){qbMsg('qb-e-msg','Questions per attempt must be a whole number (or empty for all).');return;}
   if(body.per_attempt>questions.length){qbMsg('qb-e-msg','Questions per attempt ('+body.per_attempt+') is more than the '+questions.length+' questions in the bank.');return;}
   if(status==='published'&&!questions.length){qbMsg('qb-e-msg','Add at least one question before publishing.');return;}
-  if(status==='published'&&!confirm('Publish “'+body.title+'” with '+questions.length+' question'+(questions.length===1?'':'s')+'? All staff will see it in the Quiz Center.'))return;
+  if(status==='published'&&!await siteConfirm('Publish “'+body.title+'” with '+questions.length+' question'+(questions.length===1?'':'s')+'? All staff will see it in the Quiz Center.',{title:'Publish quiz',ok:'Publish'}))return;
   if(qbSaving)return; // a second click while saving would create a duplicate quiz
   qbSaving=true;qbSaveButtons(true);
   qbMsg('qb-e-msg','Saving…',true);
@@ -22093,10 +22151,10 @@ function alLoad(){
       return '<tr><td style="white-space:nowrap">'+qbEsc(new Date(r.at).toLocaleString())+'</td><td>'+qbEsc(r.actor_name)+'</td><td>'+
         qbEsc(AL_ACTIONS[r.action]||r.action)+'</td><td>'+qbEsc(r.details)+'</td></tr>';
     }).join('');
-  }).catch(function(e){alert(e.message);});
+  }).catch(function(e){siteAlert(e.message);});
 }
 function usLoad(){
-  return usApi('GET','/api/users').then(function(d){usUsers=d.users||[];usRender();}).catch(function(e){alert(e.message);});
+  return usApi('GET','/api/users').then(function(d){usUsers=d.users||[];usRender();}).catch(function(e){siteAlert(e.message);});
 }
 function usRender(){
   document.getElementById('us-total').textContent=usUsers.length;
@@ -22147,32 +22205,32 @@ function usCreate(){
     return usLoad();
   }).catch(function(e){qbMsg('us-msg',e.message);}).then(function(){btn.disabled=false;});
 }
-function usResetPassword(id){
+async function usResetPassword(id){
   const u=usFind(id);if(!u)return;
   const self=AUTH_USER&&String(AUTH_USER.id)===String(id);
-  if(self){if(confirm('To change your own password, use “Change password” at the top. Open it now?'))location.href='/login.html?change=1';return;}
+  if(self){if(await siteConfirm('To change your own password, use “Change password” at the top. Open it now?',{ok:'Open'}))location.href='/login.html?change=1';return;}
   const temp=usTempPassword();
-  if(!confirm('Reset the password for '+u.full_name+'?\n\nTheir new temporary password will be:\n\n    '+temp+'\n\nThey will be signed out and must choose a new password at their next sign-in. This also unlocks a locked account.'))return;
+  if(!await siteConfirm('Reset the password for '+u.full_name+'?\n\nTheir new temporary password will be:\n\n    '+temp+'\n\nThey will be signed out and must choose a new password at their next sign-in. This also unlocks a locked account.',{title:'Reset password',ok:'Reset password'}))return;
   usApi('PUT','/api/users?id='+id,{password:temp}).then(function(){
     usShowSecret('✓ Password reset for '+u.full_name+'. Temporary password: '+temp+' — share it privately.');
     document.getElementById('us-msg').scrollIntoView({behavior:'smooth',block:'center'});
     return usLoad();
-  }).catch(function(e){alert(e.message);});
+  }).catch(function(e){siteAlert(e.message);});
 }
-function usSetRole(id,role){
+async function usSetRole(id,role){
   const u=usFind(id);if(!u)return;
-  if(!confirm((role==='admin'?'Give '+u.full_name+' full admin access (users, quiz results, quiz builder)?':'Remove admin access from '+u.full_name+'?')+'\nThey will be signed out.'))return;
-  usApi('PUT','/api/users?id='+id,{role:role}).then(usLoad).catch(function(e){alert(e.message);});
+  if(!await siteConfirm((role==='admin'?'Give '+u.full_name+' full admin access (users, quiz results, quiz builder)?':'Remove admin access from '+u.full_name+'?')+'\nThey will be signed out.',{ok:role==='admin'?'Give admin access':'Remove admin access',danger:role!=='admin'}))return;
+  usApi('PUT','/api/users?id='+id,{role:role}).then(usLoad).catch(function(e){siteAlert(e.message);});
 }
-function usSetActive(id,active){
+async function usSetActive(id,active){
   const u=usFind(id);if(!u)return;
-  if(!confirm(active?'Re-activate '+u.full_name+'? They can sign in again.':'Deactivate '+u.full_name+'? They will be signed out and cannot sign in. Their quiz results are kept.'))return;
-  usApi('PUT','/api/users?id='+id,{active:active}).then(usLoad).catch(function(e){alert(e.message);});
+  if(!await siteConfirm(active?'Re-activate '+u.full_name+'? They can sign in again.':'Deactivate '+u.full_name+'? They will be signed out and cannot sign in. Their quiz results are kept.',{ok:active?'Re-activate':'Deactivate',danger:!active}))return;
+  usApi('PUT','/api/users?id='+id,{active:active}).then(usLoad).catch(function(e){siteAlert(e.message);});
 }
-function usDelete(id){
+async function usDelete(id){
   const u=usFind(id);if(!u)return;
-  if(!confirm('Permanently delete the account of '+u.full_name+' ('+u.username+')?\n\nTheir '+u.result_count+' quiz result(s) stay in Quiz Results under their name. This cannot be undone. (To block access but keep the account, use Deactivate instead.)'))return;
-  usApi('DELETE','/api/users?id='+id).then(usLoad).catch(function(e){alert(e.message);});
+  if(!await siteConfirm('Permanently delete the account of '+u.full_name+' ('+u.username+')?\n\nTheir '+u.result_count+' quiz result(s) stay in Quiz Results under their name. This cannot be undone. (To block access but keep the account, use Deactivate instead.)',{title:'Delete account',ok:'Delete account',danger:true}))return;
+  usApi('DELETE','/api/users?id='+id).then(usLoad).catch(function(e){siteAlert(e.message);});
 }
 
 // ── My Results (every signed-in user) ──
@@ -22321,10 +22379,10 @@ function attRender(){
     });
   });
 }
-function attCanStart(title){
+async function attCanStart(title){
   if(!AUTH_USER||authIsAdmin()||attLeft(title)>=ATT_MAX)return true;
-  if(attLeft(title)>0)return confirm('This is your 2nd and last try for "'+title+'". Your best score counts.\n\nStart the quiz now?');
-  alert('You have used both tries for "'+title+'". Each quiz can be taken '+ATT_MAX+' times. Please contact your supervisor if you need another try.');
+  if(attLeft(title)>0)return siteConfirm('This is your 2nd and last try for "'+title+'". Your best score counts.',{title:'Retake quiz',ok:'Start last try'});
+  siteAlert('You have used both tries for "'+title+'". Each quiz can be taken '+ATT_MAX+' times. Please contact your supervisor if you need another try.',{title:'No tries left'});
   return false;
 }
 function examStart(el,finish,title){
