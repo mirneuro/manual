@@ -129,7 +129,34 @@ export function ensureSchema() {
       );
       CREATE INDEX IF NOT EXISTS ai_jobs_status_idx ON ai_jobs (status, id);
       -- how many questions each attempt draws at random from the quiz's bank (0 = all of them)
-      ALTER TABLE quizzes ADD COLUMN IF NOT EXISTS per_attempt INTEGER NOT NULL DEFAULT 0;`).catch((err) => { schemaReady = null; throw err; });
+      ALTER TABLE quizzes ADD COLUMN IF NOT EXISTS per_attempt INTEGER NOT NULL DEFAULT 0;
+      -- content updates (api/content.js): an admin's new information for one card of the manual, merged in by the
+      -- AI and published only after an admin approves it
+      CREATE TABLE IF NOT EXISTS content_updates (
+        id           BIGSERIAL PRIMARY KEY,
+        panel        TEXT        NOT NULL,
+        card_index   INTEGER     NOT NULL,
+        department   TEXT        NOT NULL DEFAULT '',
+        card_title   TEXT        NOT NULL DEFAULT '',
+        old_html     TEXT        NOT NULL,
+        old_hash     TEXT        NOT NULL,
+        info         TEXT        NOT NULL,
+        file_name    TEXT        NOT NULL DEFAULT '',
+        new_html     TEXT,
+        changes      TEXT        NOT NULL DEFAULT '',
+        status       TEXT        NOT NULL DEFAULT 'pending', -- pending (AI at work), ready, applied, rejected, failed, cancelled
+        error        TEXT        NOT NULL DEFAULT '',
+        commit_sha   TEXT        NOT NULL DEFAULT '',
+        requested_by BIGINT      REFERENCES users(id) ON DELETE SET NULL,
+        decided_by   BIGINT      REFERENCES users(id) ON DELETE SET NULL,
+        created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+        updated_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+        decided_at   TIMESTAMPTZ
+      );
+      -- the AI job queue (api/ai-quiz.js) runs content updates too
+      ALTER TABLE ai_jobs ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'quiz';
+      ALTER TABLE ai_jobs ADD COLUMN IF NOT EXISTS update_id BIGINT REFERENCES content_updates(id) ON DELETE CASCADE;
+      ALTER TABLE ai_jobs ALTER COLUMN material_id DROP NOT NULL;`).catch((err) => { schemaReady = null; throw err; });
   }
   return schemaReady;
 }

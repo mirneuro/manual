@@ -97,7 +97,9 @@ async function handle(job) {
   const secs = Math.round((Date.now() - started) / 1000);
   try {
     const res = await manual('complete', job.id, { reply });
-    if (res.quiz_id) {
+    if (res.update_id) {
+      log(`job ${job.id} done in ${secs}s: content update ${res.update_id} is ready for review`);
+    } else if (res.quiz_id) {
       log(`job ${job.id} done in ${secs}s: quiz ${res.quiz_id}, ${res.question_count} questions${res.skipped ? `, ${res.skipped} skipped` : ''}`);
     } else {
       log(`job ${job.id}: no usable questions after ${secs}s; job is now ${res.status}`);
