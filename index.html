@@ -222,6 +222,16 @@ table.fml-plans tr:hover td{background:#f7fafc;}
 body.is-admin .tb[onclick*="'myresults'"],body.is-admin .ovc[onclick*="'myresults'"],body.is-admin .mr-link{display:none!important;}
 /* My Quiz Results */
 .mr-who{font-size:13px;color:var(--muted);margin-bottom:10px;}
+/* Result views: Combined / Standard quizzes / AI quizzes (Quiz Results and My Quiz Results) */
+.rk-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px;}
+.rk-tab{background:#fff;border:2px solid #cbd5e1;color:#334155;border-radius:99px;padding:7px 16px;font-size:13.5px;font-weight:700;cursor:pointer;}
+.rk-tab:hover{border-color:var(--primary);}
+.rk-tab.active{background:var(--primary);border-color:var(--primary);color:#fff;}
+.rk-tab .n{display:inline-block;margin-left:6px;background:rgba(15,23,42,.08);border-radius:99px;padding:0 8px;font-size:12px;}
+.rk-tab.active .n{background:rgba(255,255,255,.22);}
+.rk-kind{display:inline-block;font-size:11px;font-weight:700;border-radius:99px;padding:1px 8px;margin-left:6px;vertical-align:middle;}
+.rk-kind.standard{background:#e0f2fe;color:#0369a1;}
+.rk-kind.ai{background:#f3e8ff;color:#7e22ce;}
 .mr-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px;}
 .mr-stat{background:#fff;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,.06);padding:16px;text-align:center;}
 .mr-stat .v{font-size:26px;font-weight:800;line-height:1.1;}
@@ -19386,6 +19396,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
   <!-- Dashboard (hidden until unlocked) -->
   <div id="results-dash" style="display:none">
+    <div id="res-kinds" class="rk-tabs"></div>
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:10px">
       <div style="display:flex;gap:10px;flex-wrap:wrap">
         <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:12px 20px;text-align:center">
@@ -21097,6 +21108,17 @@ const RESULTS_API='/api/quiz-results';
 const RESULTS_PENDING_KEY='mirNeurologyQuizResultsPending';
 let resultsAdminPw='';
 let resultsCache=[];
+let resultsKind=''; // which results the admin is looking at: '' = combined, 'standard' or 'ai'
+// Three views of quiz results: everything together, the manual's built-in quizzes, or the AI / Quiz Builder quizzes.
+const RESULT_KINDS=[{k:'',label:'📊 Combined'},{k:'standard',label:'📘 Standard quizzes'},{k:'ai',label:'🤖 AI quizzes'}];
+function rkTabs(current,rows,pick){
+  return RESULT_KINDS.map(function(t){
+    const n=rows.filter(function(r){return !t.k||r.kind===t.k;}).length;
+    return '<button type="button" class="rk-tab'+(t.k===current?' active':'')+'" onclick="'+pick+'(\''+t.k+'\')">'+t.label+'<span class="n">'+n+'</span></button>';
+  }).join('');
+}
+function rkBadge(kind){return kind==='ai'?'<span class="rk-kind ai">🤖 AI</span>':'<span class="rk-kind standard">📘 Standard</span>';}
+function resultsSetKind(k){resultsKind=k;resultsRender();}
 
 function resultsFmtDate(d){
   try{return new Date(d).toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',hour12:true});}
@@ -21153,7 +21175,7 @@ function resultsFetch(pw){
       if(r.status===401){authExpired();throw new Error('Your session expired. Please sign in again.');}
       if(!r.ok)throw new Error(data.error||'Could not load results (server error).');
       return (data.results||[]).map(function(x){
-        return {id:x.id,name:x.name,quiz:x.quiz,correct:x.correct,total:x.total,score:x.score,passed:x.passed,date:resultsFmtDate(x.created_at),left:x.left_count||0,ended:!!x.ended_early,reason:x.end_reason||'',uid:x.user_id};
+        return {id:x.id,name:x.name,quiz:x.quiz,correct:x.correct,total:x.total,score:x.score,passed:x.passed,date:resultsFmtDate(x.created_at),left:x.left_count||0,ended:!!x.ended_early,reason:x.end_reason||'',kind:x.kind==='ai'?'ai':'standard',uid:x.user_id};
       }).map(resultsTryNumbers());
     });
   },function(){throw new Error('Could not reach the results server. Check your connection.');});
@@ -21199,7 +21221,8 @@ function resultsLock(){
 
 function resultsRender(){
   try{
-    let all=resultsCache;
+    document.getElementById('res-kinds').innerHTML=rkTabs(resultsKind,resultsCache,'resultsSetKind');
+    let all=resultsCache.filter(function(r){return !resultsKind||r.kind===resultsKind;});
     const nameF=(document.getElementById('res-filter-name').value||'').toLowerCase();
     const quizF=document.getElementById('res-filter-quiz').value||'';
     const statF=document.getElementById('res-filter-status').value||'';
@@ -21228,7 +21251,7 @@ function resultsRender(){
         tr.innerHTML=
           '<td style="padding:11px 14px;color:var(--muted)">'+(filtered.length-i)+'</td>'+
           '<td style="padding:11px 14px;font-weight:600;color:var(--primary)">'+escH(r.name)+'</td>'+
-          '<td style="padding:11px 14px;color:var(--text)">'+escH(r.quiz)+'<div style="font-size:11.5px;color:var(--muted)">Try '+r.tryNo+'</div></td>'+
+          '<td style="padding:11px 14px;color:var(--text)">'+escH(r.quiz)+'<div style="font-size:11.5px;color:var(--muted)">Try '+r.tryNo+(resultsKind?'':rkBadge(r.kind))+'</div></td>'+
           '<td style="padding:11px 14px;text-align:center;font-weight:700;color:'+(r.passed?'#16a34a':'#dc2626')+'">'+r.score+'%<span style="font-weight:400;font-size:12px;color:var(--muted)"> ('+r.correct+'/'+r.total+')</span></td>'+
           '<td style="padding:11px 14px;text-align:center"><span style="background:'+(r.passed?'#dcfce7':'#fee2e2')+';color:'+(r.passed?'#15803d':'#991b1b')+';border-radius:99px;padding:3px 10px;font-size:12px;font-weight:700">'+(r.passed?'PASSED':'NOT PASSED')+'</span></td>'+
           '<td style="padding:11px 14px;text-align:center">'+(r.ended?'<span class="exam-flag bad">⛔ Ended</span><div class="exam-reason">'+escH(r.reason||'Left the quiz screen')+'</div>':r.left?'<span class="exam-flag">⚠️ Warned once</span><div class="exam-reason">'+escH((r.reason||'').replace(/^Warned once: /,''))+'</div>':'<span style="color:#16a34a;font-weight:700">✓ OK</span>')+'</td>'+
@@ -21245,17 +21268,17 @@ function escH(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').rep
 
 function resultsExport(){
   try{
-    const all=resultsCache;
+    const all=resultsCache.filter(function(r){return !resultsKind||r.kind===resultsKind;}); // the view on screen
     if(!all.length){siteAlert('No results to export.');return;}
     // quotes doubled, and text starting with = + - @ prefixed with ' so Excel doesn't run it as a formula
     const cell=function(v){v=String(v==null?'':v);if(/^[=+\-@\t\r]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"';};
-    let csv='#,Name,Quiz,Try,Score,Correct,Total,Status,Left quiz screen,Ended early,Reason,Date\n';
+    let csv='#,Name,Quiz,Type,Try,Score,Correct,Total,Status,Left quiz screen,Ended early,Reason,Date\n';
     all.slice().reverse().forEach((r,i)=>{
-      csv+=[i+1,cell(r.name),cell(r.quiz),r.tryNo,r.score+'%',r.correct,r.total,r.passed?'PASSED':'NOT PASSED',r.left||0,r.ended?'YES':'',cell(r.reason||''),cell(r.date)].join(',')+'\n';
+      csv+=[i+1,cell(r.name),cell(r.quiz),r.kind==='ai'?'AI':'Standard',r.tryNo,r.score+'%',r.correct,r.total,r.passed?'PASSED':'NOT PASSED',r.left||0,r.ended?'YES':'',cell(r.reason||''),cell(r.date)].join(',')+'\n';
     });
     const a=document.createElement('a');
     a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(csv);
-    a.download='MirNeurology_QuizResults_'+new Date().toISOString().slice(0,10)+'.csv';
+    a.download='MirNeurology_QuizResults_'+(resultsKind==='ai'?'AI_':resultsKind==='standard'?'Standard_':'')+new Date().toISOString().slice(0,10)+'.csv';
     a.click();
   }catch(e){siteAlert('Export failed.');}
 }
@@ -22237,11 +22260,13 @@ async function usDelete(id){
 // ── My Quiz Results tab: the signed-in person's own results, read only (no edit/delete anywhere) ──
 // Every quiz a person can take, and where to find it.
 function mrAllQuizzes(){
-  const list=[{title:'HIPAA & Privacy',tab:'hipaa'},{title:'SBAR Clinical Communication',tab:'sbar'}];
-  Object.keys(GQ_TITLES).forEach(function(p){list.push({title:GQ_TITLES[p],tab:'quiz'});});
-  Object.keys(gqExtraTitles).forEach(function(p){list.push({title:gqExtraTitles[p],tab:'quiz'});});
+  const list=[{title:'HIPAA & Privacy',tab:'hipaa',kind:'standard'},{title:'SBAR Clinical Communication',tab:'sbar',kind:'standard'}];
+  Object.keys(GQ_TITLES).forEach(function(p){list.push({title:GQ_TITLES[p],tab:'quiz',kind:'standard'});});
+  Object.keys(gqExtraTitles).forEach(function(p){list.push({title:gqExtraTitles[p],tab:'quiz',kind:'ai'});});
   return list;
 }
+let mrResults=null,mrKind=''; // the signed-in person's results, and the view: '' = combined, 'standard' or 'ai'
+function mrSetKind(k){mrKind=k;myResultsRender();}
 function mrTime(d){try{return new Date(d).toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});}catch(e){return '';}}
 function myResultsLoad(){
   const box=document.getElementById('mr-body');
@@ -22250,17 +22275,24 @@ function myResultsLoad(){
     if(!r.ok)throw new Error('Could not load your results right now. Please try again in a moment.');
     return r.json();
   }).then(function(d){
-    const rows=d.results||[]; // newest first; every try (2 per quiz), the best score counts
+    mrResults=d.results||[]; // newest first; every try (2 per quiz), the best score counts
     const tries={};
-    rows.slice().reverse().forEach(function(r){r.tryNo=tries[r.quiz]=(tries[r.quiz]||0)+1;});
+    mrResults.slice().reverse().forEach(function(r){r.kind=r.kind==='ai'?'ai':'standard';r.tryNo=tries[r.quiz]=(tries[r.quiz]||0)+1;});
+    myResultsRender();
+  }).catch(function(e){box.innerHTML='<div class="qb-check bad" style="margin:20px 0">'+qbEsc(e.message)+'</div>';});
+}
+function myResultsRender(){
+    const box=document.getElementById('mr-body');
+    if(!box||!mrResults)return;
+    const rows=mrResults.filter(function(r){return !mrKind||r.kind===mrKind;});
     const byQuiz={};
     rows.forEach(function(r){
       const q=byQuiz[r.quiz]||(byQuiz[r.quiz]={best:null,last:null,n:0});
       q.n++;if(!q.last)q.last=r;
       if(!q.best||r.score>q.best.score)q.best=r;
     });
-    const quizzes=mrAllQuizzes();
-    Object.keys(byQuiz).forEach(function(t){if(!quizzes.some(function(q){return q.title===t;}))quizzes.push({title:t,tab:null});});
+    const quizzes=mrAllQuizzes().filter(function(q){return !mrKind||q.kind===mrKind;});
+    Object.keys(byQuiz).forEach(function(t){if(!quizzes.some(function(q){return q.title===t;}))quizzes.push({title:t,tab:null,kind:byQuiz[t].last.kind});});
     const passed=quizzes.filter(function(q){return byQuiz[q.title]&&byQuiz[q.title].best.passed;});
     const taken=Object.keys(byQuiz);
     const avg=taken.length?Math.round(taken.reduce(function(s,t){return s+byQuiz[t].best.score;},0)/taken.length):0;
@@ -22272,6 +22304,7 @@ function myResultsLoad(){
     const stat=function(v,l,c){return '<div class="mr-stat"><div class="v" style="color:'+c+'">'+v+'</div><div class="l">'+l+'</div></div>';};
     box.innerHTML=
       '<div class="mr-who">👤 <strong>'+qbEsc(AUTH_USER.full_name)+'</strong> · showing your results only</div>'+
+      '<div class="rk-tabs">'+rkTabs(mrKind,mrResults,'mrSetKind')+'</div>'+
       '<div class="mr-stats">'+
         stat(passed.length+' / '+quizzes.length,'Quizzes passed','#16a34a')+
         stat(taken.length,'Quizzes taken','var(--primary)')+
@@ -22285,7 +22318,7 @@ function myResultsLoad(){
           const status=!s?'<span class="qb-status mr-none">Not started</span>':s.best.passed?'<span class="qb-status qb-pub">✓ Passed</span>':'<span class="qb-status qb-draft">Not passed yet</span>';
           const left=ATT_MAX-(s?s.n:0);
           const go=s&&left<=0?'<span class="qb-sub" style="color:'+(s.best.passed?'var(--muted)':'#b91c1c')+';font-weight:700">Both tries used</span>':q.tab?'<button class="qb-link" onclick="swId(\''+q.tab+'\')">'+(s?'Retake (last try)':'Take quiz')+' →</button>':'';
-          return '<tr><td><strong>'+qbEsc(q.title)+'</strong></td><td>'+status+'</td>'+
+          return '<tr><td><strong>'+qbEsc(q.title)+'</strong>'+(mrKind?'':rkBadge(q.kind))+'</td><td>'+status+'</td>'+
             '<td>'+(s?'<strong style="color:'+(s.best.passed?'#16a34a':'#dc2626')+'">'+s.best.score+'%</strong> <span class="qb-sub">('+s.best.correct+'/'+s.best.total+')</span>':'—')+'</td>'+
             '<td style="text-align:center">'+(s?s.n:0)+' / '+ATT_MAX+'</td><td>'+(s?qbDate(s.last.created_at):'—')+'</td><td>'+go+'</td></tr>';
         }).join('')+
@@ -22294,13 +22327,12 @@ function myResultsLoad(){
         (rows.length?'<div style="overflow-x:auto;max-height:420px;overflow-y:auto"><table class="qb-table">'+
           '<thead><tr><th>Date</th><th>Quiz</th><th>Try</th><th>Score</th><th>Result</th></tr></thead><tbody>'+
           rows.map(function(r){
-            return '<tr><td style="white-space:nowrap">'+qbEsc(mrTime(r.created_at))+'</td><td>'+qbEsc(r.quiz)+'</td><td style="text-align:center">'+r.tryNo+'</td>'+
+            return '<tr><td style="white-space:nowrap">'+qbEsc(mrTime(r.created_at))+'</td><td>'+qbEsc(r.quiz)+(mrKind?'':rkBadge(r.kind))+'</td><td style="text-align:center">'+r.tryNo+'</td>'+
               '<td><strong>'+r.score+'%</strong> <span class="qb-sub">('+r.correct+'/'+r.total+')</span></td>'+
               '<td>'+(r.ended_early?'<span class="qb-status exam-flag bad">⛔ Ended</span><div class="exam-reason">'+qbEsc(r.end_reason||'Left the quiz screen')+'</div>':r.left_count?'<span class="qb-status exam-flag">'+(r.passed?'Passed':'Not passed')+' · ⚠️ warned once</span><div class="exam-reason">'+qbEsc((r.end_reason||'').replace(/^Warned once: /,''))+'</div>':r.passed?'<span class="qb-status qb-pub">Passed</span>':'<span class="qb-status qb-draft">Not passed</span>')+'</td></tr>';
           }).join('')+'</tbody></table></div>'
-        :'<p style="font-size:14px;color:var(--muted)">You haven’t completed any quizzes yet. Open the <a href="#" onclick="swId(\'quiz\');return false">Quiz Center</a> to get started.</p>')+
+        :'<p style="font-size:14px;color:var(--muted)">You haven’t completed any '+(mrKind==='ai'?'AI ':mrKind==='standard'?'standard ':'')+'quizzes yet. Open the <a href="#" onclick="swId(\'quiz\');return false">Quiz Center</a> to get started.</p>')+
       '</div>';
-  }).catch(function(e){box.innerHTML='<div class="qb-check bad" style="margin:20px 0">'+qbEsc(e.message)+'</div>';});
 }
 
 // ── RE-LOCK when switching away from the results tab ─────────────────────────
