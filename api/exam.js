@@ -10,15 +10,17 @@
 // quiz = a built-in quiz key (hipaa, sbar, fdq, maq, …) or dbq<ID> for a published Quiz Builder quiz. The two are
 // kept apart: a built-in department quiz is only its own questions, and each published quiz is a quiz of its own.
 //
-// Rules: one attempt per person per quiz (an admin can allow another by deleting the result). Leaving the quiz
-// screen: the first time is a warning, the second time (or closing the page) ends the attempt. An attempt left
-// open (page closed before the browser could report it) is ended the next time the person tries to start it.
+// Rules: two tries per person per quiz; the 2nd is optional (an admin can give a try back by deleting its result).
+// Leaving the quiz screen: the first time is a warning, the second time (or closing the page) ends the attempt.
+// An attempt left open (page closed before the browser could report it) is ended the next time the person tries
+// to start the quiz, and counts as a try.
 
 import { pool, getAuth, parseBody, parseId, cleanLine, withErrors } from './_lib.js';
 import { BANKS } from './_banks.js';
 
 const PASS_PERCENT = 80;
 const MAX_LEAVES = 2;
+const MAX_TRIES = 2; // tries per person per quiz
 
 function shuffle(a, rnd = Math.random) {
   for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
@@ -93,30 +95,33 @@ export default function handler(req, res) {
       const key = cleanLine(body.quiz, 40);
       const picked = await pickQuestions(key);
       if (picked.error) return res.status(picked.status).json({ error: picked.error });
+      let used = 0, tryNo = 1;
       if (role === 'admin') { // admins can try quizzes as often as they like; their tries are not kept
         await pool.query('DELETE FROM quiz_results WHERE attempt_id IN (SELECT id FROM exam_attempts WHERE user_id = $1 AND quiz_key = $2)', [user.id, key]);
         await pool.query('DELETE FROM exam_attempts WHERE user_id = $1 AND quiz_key = $2', [user.id, key]);
       } else {
-        const prev = await pool.query('SELECT * FROM exam_attempts WHERE user_id = $1 AND quiz_key = $2', [user.id, key]);
-        if (prev.rows[0]?.status === 'open') {
-          await finishAttempt(prev.rows[0], user, 'Quiz ended: left the quiz without finishing (the page was closed or reloaded).');
+        const prev = await pool.query('SELECT * FROM exam_attempts WHERE user_id = $1 AND quiz_key = $2 ORDER BY try_no', [user.id, key]);
+        for (const p of prev.rows) {
+          if (p.status === 'open') await finishAttempt(p, user, 'Quiz ended: left the quiz without finishing (the page was closed or reloaded).');
         }
-        const taken = prev.rows.length ||
-          (await pool.query('SELECT 1 FROM quiz_results WHERE user_id = $1 AND quiz = $2 LIMIT 1', [user.id, picked.title])).rows.length;
-        if (taken) return res.status(409).json({ error: 'You have already taken this quiz. Each quiz can be taken only once — please contact your supervisor if you need another try.' });
+        // results saved before attempts were kept on the server count too
+        const { rows: [old] } = await pool.query('SELECT count(*)::int AS n FROM quiz_results WHERE user_id = $1 AND quiz = $2', [user.id, picked.title]);
+        used = Math.max(prev.rows.length, old.n);
+        if (used >= MAX_TRIES) return res.status(409).json({ error: `You have used both tries for this quiz (each quiz can be taken ${MAX_TRIES} times). Please contact your supervisor if you need another try.` });
+        tryNo = prev.rows.reduce((m, p) => Math.max(m, p.try_no), 0) + 1;
       }
       const questions = mixOptions(picked.questions);
       let ins;
       try {
         ins = await pool.query(
-          `INSERT INTO exam_attempts (user_id, quiz_key, quiz_title, questions) VALUES ($1, $2, $3, $4::jsonb) RETURNING id`,
-          [user.id, key, picked.title, JSON.stringify(questions)]);
+          `INSERT INTO exam_attempts (user_id, quiz_key, quiz_title, questions, try_no) VALUES ($1, $2, $3, $4::jsonb, $5) RETURNING id`,
+          [user.id, key, picked.title, JSON.stringify(questions), tryNo]);
       } catch (err) {
         if (err.code === '23505') return res.status(409).json({ error: 'You have already started this quiz.' });
         throw err;
       }
       return res.status(201).json({
-        attempt: String(ins.rows[0].id), title: picked.title,
+        attempt: String(ins.rows[0].id), title: picked.title, try: used + 1, max_tries: MAX_TRIES,
         questions: questions.map((q) => ({ q: q.q, opts: q.opts })),
       });
     }

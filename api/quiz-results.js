@@ -9,7 +9,7 @@
 //
 // Admin = a signed-in admin account (or the x-admin-password header when ALLOW_ADMIN_PASSWORD_HEADER=true).
 // Staff can only read their own results; they can't add, change or delete any (no made-up scores).
-// Deleting a result also deletes its quiz attempt, so the person can take that quiz again.
+// Deleting a result also deletes its quiz attempt, so the person gets that try back (2 tries per quiz).
 
 import { pool, getAuth, parseBody, cleanLine, withErrors, audit } from './_lib.js';
 
