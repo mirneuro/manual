@@ -144,7 +144,7 @@ export function ensureSchema() {
         file_name    TEXT        NOT NULL DEFAULT '',
         new_html     TEXT,
         changes      TEXT        NOT NULL DEFAULT '',
-        status       TEXT        NOT NULL DEFAULT 'pending', -- pending (AI at work), ready, applied, rejected, failed, cancelled
+        status       TEXT        NOT NULL DEFAULT 'pending', -- pending (AI at work), ready, no_change, applied, rejected, failed
         error        TEXT        NOT NULL DEFAULT '',
         commit_sha   TEXT        NOT NULL DEFAULT '',
         requested_by BIGINT      REFERENCES users(id) ON DELETE SET NULL,
@@ -156,7 +156,14 @@ export function ensureSchema() {
       -- the AI job queue (api/ai-quiz.js) runs content updates too
       ALTER TABLE ai_jobs ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'quiz';
       ALTER TABLE ai_jobs ADD COLUMN IF NOT EXISTS update_id BIGINT REFERENCES content_updates(id) ON DELETE CASCADE;
-      ALTER TABLE ai_jobs ALTER COLUMN material_id DROP NOT NULL;`).catch((err) => { schemaReady = null; throw err; });
+      ALTER TABLE ai_jobs ALTER COLUMN material_id DROP NOT NULL;
+      -- no card chosen: the AI first picks the card(s) (job kind 'route'); card_index stays empty until then.
+      -- scan = the department's cards as text for that step; group_id links the extra cards of one request;
+      -- note = why the AI chose the card, or why nothing needs to change (status 'no_change')
+      ALTER TABLE content_updates ALTER COLUMN card_index DROP NOT NULL;
+      ALTER TABLE content_updates ADD COLUMN IF NOT EXISTS scan TEXT NOT NULL DEFAULT '';
+      ALTER TABLE content_updates ADD COLUMN IF NOT EXISTS note TEXT NOT NULL DEFAULT '';
+      ALTER TABLE content_updates ADD COLUMN IF NOT EXISTS group_id BIGINT;`).catch((err) => { schemaReady = null; throw err; });
   }
   return schemaReady;
 }

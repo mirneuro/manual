@@ -97,6 +97,7 @@ export function sha(text) {
 function plain(html) {
   return String(html)
     .replace(/<span class="badge[^"]*"[^>]*>[\s\S]*?<\/span>/gi, ' ')
+    .replace(/<span class="chev"[^>]*>[\s\S]*?<\/span>/gi, ' ')
     .replace(/<div class="si[^"]*"[^>]*>[\s\S]*?<\/div>/gi, ' ')
     .replace(/<[^>]+>/g, ' ')
     .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
@@ -240,4 +241,74 @@ export function parseContentReply(text) {
   const ch = /<changes>\s*([\s\S]*?)\s*<\/changes>/i.exec(s);
   const changes = ch ? ch[1].split('\n').map((l) => l.replace(/^\s*[-*•]\s*/, '').trim()).filter(Boolean).join('\n') : '';
   return { html: card[1].trim(), changes: changes.slice(0, 4000) };
+}
+
+// ── When no card was chosen: the AI first decides which cards the new information belongs in ──
+export const MAX_ROUTE_CARDS = 4;
+
+/** Plain text of every card of a department, shortened evenly to fit `budget` characters. */
+export function departmentScan(html, panel, budget) {
+  const dept = listSections(html).find((p) => p.panel === panel);
+  if (!dept) return null;
+  const cards = dept.cards.map((c) => ({ index: c.index, title: c.title, chars: c.chars, text: plain(findSection(html, panel, c.index).html) }));
+  // fair share: short cards keep all their text, long ones share what is left
+  let left = budget - cards.reduce((n, c) => n + c.title.length + 20, 0);
+  const byLen = [...cards].sort((a, b) => a.text.length - b.text.length);
+  byLen.forEach((c, i) => {
+    const share = Math.max(200, Math.floor(left / (byLen.length - i)));
+    if (c.text.length > share) c.text = c.text.slice(0, share) + ' …';
+    left -= c.text.length;
+  });
+  const text = cards.map((c) => `[card ${c.index}] ${c.title}\n${c.text}`).join('\n\n');
+  return { title: dept.title, text, cards: cards.map((c) => ({ index: c.index, title: c.title, chars: c.chars })) };
+}
+
+export function buildRouteMessages(u) {
+  const system = [
+    'You help keep the staff training manual of a neurology medical practice up to date.',
+    'You get the cards of one department (number, title and text; long cards are shortened with "…") and NEW INFORMATION from a manager.',
+    'Decide which cards must change so that the manual contains the new information.',
+    'Rules:',
+    '- Choose only cards whose content really has to change (a fact is new, different or no longer true).',
+    '- If the manual already says everything in the new information, choose no cards.',
+    '- If the information belongs in no card exactly, choose the ONE card where it fits best.',
+    `- Choose at most ${MAX_ROUTE_CARDS} cards.`,
+    'Reply with JSON only, in this exact shape:',
+    '{"cards":[{"card":3,"why":"one short sentence: what has to change in this card"}],"note":"one short sentence for the manager"}',
+  ].join('\n');
+  const user = [
+    `Department: ${u.department}`,
+    '',
+    '<cards>',
+    u.scan,
+    '</cards>',
+    '',
+    '<new_information>',
+    u.info,
+    '</new_information>',
+  ].join('\n');
+  return [{ role: 'system', content: system }, { role: 'user', content: user }];
+}
+
+/** { cards: [{ index, why }], note } from the model's reply, or null. */
+export function parseRouteReply(text) {
+  const s = String(text || '').replace(/```(?:json)?/gi, '');
+  let obj = null;
+  try { obj = JSON.parse(s.slice(s.indexOf('{'), s.lastIndexOf('}') + 1)); } catch { return null; }
+  if (!obj || !Array.isArray(obj.cards)) return null;
+  const seen = new Set();
+  const cards = [];
+  for (const c of obj.cards) {
+    const index = Number(c?.card ?? c?.index);
+    if (!Number.isInteger(index) || index < 0 || seen.has(index)) continue;
+    seen.add(index);
+    cards.push({ index, why: String(c.why || '').replace(/\s+/g, ' ').trim().slice(0, 300) });
+    if (cards.length >= MAX_ROUTE_CARDS) break;
+  }
+  return { cards, note: String(obj.note || '').replace(/\s+/g, ' ').trim().slice(0, 500) };
+}
+
+/** True if the AI's card says the same as the old one (only spacing differs). */
+export function sameText(oldHtml, newHtml) {
+  return String(oldHtml).replace(/\s+/g, ' ').trim() === String(newHtml).replace(/\s+/g, ' ').trim();
 }
