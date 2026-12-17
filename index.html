@@ -19757,16 +19757,16 @@ document.addEventListener('DOMContentLoaded',function(){
     </div>
     <div style="margin-top:8px"><button type="button" class="qb-link" id="cu-open" onclick="cuOpenCard()" style="display:none">👁 Open this card in the manual</button></div>
 
-    <div class="qb-card-title" style="margin-top:18px">2 · Give the new information</div>
+    <div class="qb-card-title" style="margin-top:18px">2 · Give the new information <span style="font-size:12.5px;font-weight:500;color:var(--muted)">— a file, a note, or both (at least one)</span></div>
     <div id="cu-drop" class="qb-drop" tabindex="0" role="button" aria-label="Choose a file to upload"
          onclick="document.getElementById('cu-file').click()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}">
       <div style="font-size:30px;line-height:1">📂</div>
-      <div style="font-weight:700;color:var(--primary);font-size:15px;margin-top:6px">Drag &amp; drop a file here, or click to choose</div>
-      <div style="font-size:12.5px;color:var(--muted);margin-top:4px">PDF, Word (.docx), PowerPoint (.pptx) or text file — or just type below</div>
+      <div style="font-weight:700;color:var(--primary);font-size:15px;margin-top:6px">File (optional) — drag &amp; drop here, or click to choose</div>
+      <div style="font-size:12.5px;color:var(--muted);margin-top:4px">PDF, Word (.docx), PowerPoint (.pptx) or text file · you can add several</div>
     </div>
-    <input id="cu-file" type="file" accept=".pptx,.pdf,.docx,.txt,.md,.csv" style="display:none" onchange="cuFileChosen(this.files);this.value=''">
+    <input id="cu-file" type="file" multiple accept=".pptx,.pdf,.docx,.txt,.md,.csv" style="display:none" onchange="cuFileChosen(this.files);this.value=''">
     <div id="cu-files" class="qb-files"></div>
-    <label class="qb-field" style="margin-top:12px"><span>New information * — upload a file above, type here, or both <span id="cu-count" style="font-weight:400"></span></span>
+    <label class="qb-field" style="margin-top:12px"><span>Note (optional) — type the new information, or tell the AI what to take from the file <span id="cu-count" style="font-weight:400"></span></span>
       <textarea id="cu-info" rows="9" maxlength="20000" placeholder="Write the new or changed information in your own words, e.g.&#10;“Billing: the new fax number for Aetna appeals is 555-0100. Claims must now be submitted within 60 days instead of 90.”" oninput="cuCheck()" style="padding:10px;border:1px solid var(--border);border-radius:8px;font:inherit;font-size:14px;resize:vertical"></textarea>
     </label>
     <div id="cu-checks" class="qb-checks"></div>
@@ -22413,7 +22413,7 @@ function myResultsRender(){
 // the admin compares old and new here and approves before anything changes on the site.
 const CU_MAX_CARD=32000,CU_MAX_INFO=20000;
 const CU_STATUS={pending:'AI working…',ready:'Ready to review',no_change:'No change needed',applied:'Published',rejected:'Discarded',failed:'Failed'};
-let cuSections=null,cuUpdates=[],cuOpenId=null,cuPollTimer=null,cuPollUntil=0,cuFileName='';
+let cuSections=null,cuUpdates=[],cuOpenId=null,cuPollTimer=null,cuPollUntil=0,cuFiles=[];
 function cuApi(method,path,body){
   const opts={method:method,credentials:'same-origin',headers:{}};
   if(body!==undefined){opts.headers['Content-Type']='application/json';opts.body=JSON.stringify(body);}
@@ -22456,15 +22456,32 @@ function cuFillCards(keep){
   if(keep!==undefined&&keep!==null)c.value=String(keep);
   cuCheck();
 }
+// What the AI gets: the note and the text of the files, each file marked with its name.
+function cuInfo(){
+  const note=document.getElementById('cu-info').value.trim();
+  const files=cuFiles.filter(function(f){return f.text;});
+  if(!files.length)return note;
+  const parts=[];
+  if(note)parts.push("Manager's note:\n"+note);
+  files.forEach(function(f){parts.push('=== File: '+f.name+' ===\n'+f.text);});
+  return parts.join('\n\n');
+}
+function cuRenderFiles(){
+  document.getElementById('cu-files').innerHTML=cuFiles.map(function(f,i){
+    return '<div class="qb-file '+(f.state||'')+'"><span>📄</span><span class="nm" title="'+qbEsc(f.name)+'">'+qbEsc(f.name)+'</span><span class="st">'+qbEsc(f.msg)+'</span>'+
+      '<button type="button" class="qb-link qb-danger" onclick="cuRemoveFile('+i+')" title="Remove this file">✕</button></div>';
+  }).join('');
+}
+function cuRemoveFile(i){cuFiles.splice(i,1);cuRenderFiles();cuCheck();}
 function cuCheck(){
-  const info=document.getElementById('cu-info').value,n=info.trim().length;
+  const info=cuInfo(),n=info.length;
   document.getElementById('cu-open').style.display=document.getElementById('cu-card').value!==''?'':'none';
-  document.getElementById('cu-count').textContent=info.length?'· '+info.length.toLocaleString()+' / '+CU_MAX_INFO.toLocaleString()+' characters':'';
+  document.getElementById('cu-count').textContent=n?'· '+n.toLocaleString()+' / '+CU_MAX_INFO.toLocaleString()+' characters in total':'';
   const out=[];
   if(n){
     const phi=qbFindPhi(info);
     if(phi.length)out.push('<div class="qb-check bad">⚠️ <strong>Possible patient information found</strong> — '+phi.map(function(h){return qbEsc(h.label)+' (e.g. “'+qbEsc(h.sample)+'”)';}).join('; ')+'. Remove it before sending.</div>');
-    if(info.length>CU_MAX_INFO)out.push('<div class="qb-check bad">The text is too long. Send only the part that belongs to this card.</div>');
+    if(n>CU_MAX_INFO)out.push('<div class="qb-check bad">Too long all together ('+n.toLocaleString()+' characters). Remove a file or send only the part that matters.</div>');
   }
   document.getElementById('cu-checks').innerHTML=out.join('');
 }
@@ -22483,20 +22500,19 @@ function cuOpenCard(){
   setTimeout(function(){el.scrollIntoView({behavior:'smooth',block:'start'});},60);
 }
 function cuFileChosen(fileList){
-  const f=(fileList||[])[0];
-  if(!f)return;
-  const box=document.getElementById('cu-files');
-  box.innerHTML='<div class="qb-file"><span>📄</span><span class="nm">'+qbEsc(f.name)+'</span><span class="st">Reading…</span></div>';
-  return qbReadFile(f).then(function(r){
-    const text=qbTidy(r.text);
-    if(!text)throw new Error('No text found — the file may be pictures only.');
-    const ta=document.getElementById('cu-info');
-    ta.value=ta.value.trim()?ta.value.trim()+'\n\n'+text:text;
-    cuFileName=f.name;
-    box.innerHTML='<div class="qb-file ok"><span>📄</span><span class="nm">'+qbEsc(f.name)+'</span><span class="st">✓ '+text.length.toLocaleString()+' characters added below — check them</span></div>';
-  }).catch(function(e){
-    box.innerHTML='<div class="qb-file err"><span>📄</span><span class="nm">'+qbEsc(f.name)+'</span><span class="st">✗ '+qbEsc(e.message)+'</span></div>';
-  }).then(cuCheck);
+  const list=Array.from(fileList||[]);
+  return list.reduce(function(p,file){
+    const e={name:file.name,state:'',msg:'Reading…',text:''};
+    cuFiles.push(e);cuRenderFiles();
+    return p.then(function(){
+      return qbReadFile(file).then(function(r){
+        const text=qbTidy(r.text);
+        if(!text)throw new Error('No text found — the file may be pictures only.');
+        e.text=text;e.state='ok';e.msg='✓ '+text.length.toLocaleString()+' characters';
+      }).catch(function(err){e.state='err';e.msg='✗ '+err.message;})
+        .then(function(){cuRenderFiles();cuCheck();});
+    });
+  },Promise.resolve());
 }
 document.addEventListener('DOMContentLoaded',function(){
   const drop=document.getElementById('cu-drop');
@@ -22507,11 +22523,13 @@ document.addEventListener('DOMContentLoaded',function(){
 });
 async function cuSend(){
   const panel=document.getElementById('cu-dept').value,card=document.getElementById('cu-card').value;
-  const info=document.getElementById('cu-info').value.trim();
+  const info=cuInfo();
   if(!panel){cuMsg('Choose the department first.',true);return;}
-  if(info.length<5){cuMsg('Upload a file or write the new information first.',true);return;}
-  if(info.length>CU_MAX_INFO){cuMsg('The text is too long. Send only the part that belongs to this card.',true);return;}
-  const body={panel:panel,info:info,file_name:cuFileName};
+  if(cuFiles.some(function(f){return f.state==='';})){cuMsg('Wait until the files have been read.',true);return;}
+  if(info.length<5){cuMsg('Add a file or write a note first — the AI needs something to update.',true);return;}
+  if(info.length>CU_MAX_INFO){cuMsg('Too long all together. Remove a file or send only the part that matters.',true);return;}
+  const names=cuFiles.filter(function(f){return f.text;}).map(function(f){return f.name;}).join(', ');
+  const body={panel:panel,info:info,file_name:names};
   if(card!=='')body.card_index=Number(card);
   if(qbFindPhi(info).length){
     if(!await siteConfirm('This text may contain patient information. Patient details must never go into the manual. Send it anyway?',{title:'Possible patient information',ok:'Send anyway',danger:true}))return;
@@ -22527,7 +22545,7 @@ async function cuSend(){
       if(!await siteConfirm(e.message+' Send it anyway?',{title:'Possible patient information',ok:'Send anyway',danger:true}))throw new Error('Not sent.');
       body.phi_confirmed=true;r=await cuApi('POST','/api/content',body);
     }
-    document.getElementById('cu-info').value='';document.getElementById('cu-files').innerHTML='';cuFileName='';cuCheck();
+    document.getElementById('cu-info').value='';cuFiles=[];cuRenderFiles();cuCheck();
     cuMsg('✓ Sent. The AI is working on it — the result appears below.');
     cuLoad();
     cuOpen(r.update.id);
@@ -22651,7 +22669,7 @@ function cuRetry(id){
   cuApi('GET','/api/content?id='+id).then(function(r){
     const x=r.update;
     document.getElementById('cu-dept').value=x.panel;cuFillCards(x.card_index);
-    document.getElementById('cu-info').value=x.info;cuFileName=x.file_name||'';cuCheck();
+    document.getElementById('cu-info').value=x.info;cuFiles=[];cuRenderFiles();cuCheck();
     document.getElementById('cu-form').scrollIntoView({behavior:'smooth',block:'start'});
     cuMsg('The information is back in the form. Check it, then press “Send to AI” again.');
   }).catch(function(e){siteAlert(e.message);});
