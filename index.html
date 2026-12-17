@@ -253,7 +253,7 @@ body.exam-active #to-top{display:none!important;}
 #exam-warn button:hover{background:#991b1b;}
 .exam-flag{background:#fef3c7;color:#92400e;border-radius:99px;padding:3px 10px;font-size:12px;font-weight:700;white-space:nowrap;}
 .exam-flag.bad{background:#fee2e2;color:#991b1b;}
-body:not(.is-admin) button[onclick^="hqRetake"],body:not(.is-admin) button[onclick^="gqRetry"],body:not(.is-admin) #sbar-result button[onclick="sbarInit()"]{display:none!important;}
+body:not(.is-admin) .att-no-retake{display:none!important;}
 .exam-reason{font-size:11.5px;color:#991b1b;margin-top:4px;max-width:220px;margin-left:auto;margin-right:auto;line-height:1.35;}
 .att-note{font-size:13px;font-weight:700;color:#0f766e;margin:8px auto;text-align:center;}
 .att-note.none{color:#b91c1c;background:#fee2e2;border-radius:8px;padding:8px 12px;max-width:420px;}
@@ -20549,7 +20549,8 @@ function gqFinish(pfx){
   document.getElementById('gq-'+pfx+'-score').innerHTML=
     '<div style="font-size:48px;font-weight:700;color:'+(pass?'#16a34a':'#dc2626')+'">'+score+'%</div>'+
     '<div style="font-size:18px;margin:6px 0 12px;color:'+(pass?'#16a34a':'#dc2626')+'">'+(pass?'🎉 PASSED!':'❌ Not Passed — 80% required')+' ('+s.correct+'/'+d.length+' correct)</div>'+
-    (pass?'<p style="color:var(--muted);font-size:14px">Your certificate is ready below.</p>':
+    (pass?'<p style="color:var(--muted);font-size:14px">Your certificate is ready below.</p>'+
+    '<button class="btn" style="background:var(--muted)" onclick="gqRetry(\''+pfx+'\')">Retake Quiz</button>':
     '<p style="color:var(--muted);font-size:14px">Review the material and try again.</p>'+
     '<button class="btn" onclick="gqRetry(\''+pfx+'\')">Retake Quiz</button>');
   examSaveResult();
@@ -21095,7 +21096,7 @@ function resultsFetch(pw){
       if(!r.ok)throw new Error(data.error||'Could not load results (server error).');
       return (data.results||[]).map(function(x){
         return {id:x.id,name:x.name,quiz:x.quiz,correct:x.correct,total:x.total,score:x.score,passed:x.passed,date:resultsFmtDate(x.created_at),left:x.left_count||0,ended:!!x.ended_early,reason:x.end_reason||'',uid:x.user_id};
-      }).filter(resultsOnePerPerson());
+      }).map(resultsTryNumbers());
     });
   },function(){throw new Error('Could not reach the results server. Check your connection.');});
 }
@@ -21169,12 +21170,12 @@ function resultsRender(){
         tr.innerHTML=
           '<td style="padding:11px 14px;color:var(--muted)">'+(filtered.length-i)+'</td>'+
           '<td style="padding:11px 14px;font-weight:600;color:var(--primary)">'+escH(r.name)+'</td>'+
-          '<td style="padding:11px 14px;color:var(--text)">'+escH(r.quiz)+'</td>'+
+          '<td style="padding:11px 14px;color:var(--text)">'+escH(r.quiz)+'<div style="font-size:11.5px;color:var(--muted)">Try '+r.tryNo+'</div></td>'+
           '<td style="padding:11px 14px;text-align:center;font-weight:700;color:'+(r.passed?'#16a34a':'#dc2626')+'">'+r.score+'%<span style="font-weight:400;font-size:12px;color:var(--muted)"> ('+r.correct+'/'+r.total+')</span></td>'+
           '<td style="padding:11px 14px;text-align:center"><span style="background:'+(r.passed?'#dcfce7':'#fee2e2')+';color:'+(r.passed?'#15803d':'#991b1b')+';border-radius:99px;padding:3px 10px;font-size:12px;font-weight:700">'+(r.passed?'PASSED':'NOT PASSED')+'</span></td>'+
           '<td style="padding:11px 14px;text-align:center">'+(r.ended?'<span class="exam-flag bad">⛔ Ended</span><div class="exam-reason">'+escH(r.reason||'Left the quiz screen')+'</div>':r.left?'<span class="exam-flag">⚠️ Warned once</span><div class="exam-reason">'+escH((r.reason||'').replace(/^Warned once: /,''))+'</div>':'<span style="color:#16a34a;font-weight:700">✓ OK</span>')+'</td>'+
           '<td style="padding:11px 14px;color:var(--muted);font-size:12.5px">'+escH(r.date)+'</td>'+
-          '<td style="padding:6px 10px;text-align:center"><button type="button" class="res-del" title="Delete this result (the person can then take the quiz again)" style="background:none;border:1px solid #fecaca;color:#dc2626;border-radius:6px;padding:4px 10px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap">🗑 Delete</button></td>';
+          '<td style="padding:6px 10px;text-align:center"><button type="button" class="res-del" title="Delete this result (the person gets this try back)" style="background:none;border:1px solid #fecaca;color:#dc2626;border-radius:6px;padding:4px 10px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap">🗑 Delete</button></td>';
         tr.querySelector('.res-del').onclick=function(){resultsDeleteOne(r,this);};
         tbody.appendChild(tr);
       });
@@ -21190,9 +21191,9 @@ function resultsExport(){
     if(!all.length){alert('No results to export.');return;}
     // quotes doubled, and text starting with = + - @ prefixed with ' so Excel doesn't run it as a formula
     const cell=function(v){v=String(v==null?'':v);if(/^[=+\-@\t\r]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"';};
-    let csv='#,Name,Quiz,Score,Correct,Total,Status,Left quiz screen,Ended early,Reason,Date\n';
+    let csv='#,Name,Quiz,Try,Score,Correct,Total,Status,Left quiz screen,Ended early,Reason,Date\n';
     all.slice().reverse().forEach((r,i)=>{
-      csv+=[i+1,cell(r.name),cell(r.quiz),r.score+'%',r.correct,r.total,r.passed?'PASSED':'NOT PASSED',r.left||0,r.ended?'YES':'',cell(r.reason||''),cell(r.date)].join(',')+'\n';
+      csv+=[i+1,cell(r.name),cell(r.quiz),r.tryNo,r.score+'%',r.correct,r.total,r.passed?'PASSED':'NOT PASSED',r.left||0,r.ended?'YES':'',cell(r.reason||''),cell(r.date)].join(',')+'\n';
     });
     const a=document.createElement('a');
     a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(csv);
@@ -21201,19 +21202,17 @@ function resultsExport(){
   }catch(e){alert('Export failed.');}
 }
 
-// One result per person per quiz: keeps their first (official) attempt and remembers the ids of any later ones
-// (saved before the one-attempt rule) so deleting the row clears them all and the person can take it again.
-function resultsOnePerPerson(){
+// Numbers each person's tries at a quiz (1st, 2nd) in the order they were taken (results come oldest first).
+function resultsTryNumbers(){
   const seen={};
   return function(r){
     const k=(r.uid||('n:'+r.name))+'|'+r.quiz;
-    if(seen[k]){seen[k].ids.push(r.id);return false;}
-    r.ids=[r.id];seen[k]=r;return true;
+    r.tryNo=seen[k]=(seen[k]||0)+1;r.ids=[r.id];return r;
   };
 }
 function resultsDeleteOne(r,btn){
   if(!resultsAdminPw||!r.id)return;
-  if(!confirm('Delete this result?\n\n'+r.name+' — '+r.quiz+'\n'+r.score+'% ('+r.correct+'/'+r.total+'), '+r.date+'\n\n'+r.name+' will then be able to take this quiz again. This cannot be undone.'))return;
+  if(!confirm('Delete this result?\n\n'+r.name+' — '+r.quiz+' (try '+r.tryNo+')\n'+r.score+'% ('+r.correct+'/'+r.total+'), '+r.date+'\n\n'+r.name+' will get this try back and can take the quiz again. This cannot be undone.'))return;
   if(btn){btn.disabled=true;btn.textContent='Deleting…';}
   Promise.all((r.ids||[r.id]).map(function(id){return fetch(RESULTS_API+'?id='+encodeURIComponent(id),{method:'DELETE',headers:resultsHdr()});}))
     .then(function(all){
@@ -22193,8 +22192,9 @@ function myResultsLoad(){
     if(!r.ok)throw new Error('Could not load your results right now. Please try again in a moment.');
     return r.json();
   }).then(function(d){
-    const seenQ={};
-    const rows=(d.results||[]).slice().reverse().filter(function(r){if(seenQ[r.quiz])return false;seenQ[r.quiz]=1;return true;}).reverse(); // newest first; one per quiz (the first, official attempt)
+    const rows=d.results||[]; // newest first; every try (2 per quiz), the best score counts
+    const tries={};
+    rows.slice().reverse().forEach(function(r){r.tryNo=tries[r.quiz]=(tries[r.quiz]||0)+1;});
     const byQuiz={};
     rows.forEach(function(r){
       const q=byQuiz[r.quiz]||(byQuiz[r.quiz]={best:null,last:null,n:0});
@@ -22216,17 +22216,17 @@ function myResultsLoad(){
       '<div class="mr-who">👤 <strong>'+qbEsc(AUTH_USER.full_name)+'</strong> · showing your results only</div>'+
       '<div class="mr-stats">'+
         stat(passed.length+' / '+quizzes.length,'Quizzes passed','#16a34a')+
-        stat(rows.length,'Quizzes taken','var(--primary)')+
+        stat(taken.length,'Quizzes taken','var(--primary)')+
         stat(taken.length?avg+'%':'—','Average best score',avg>=80?'#16a34a':'#d97706')+
         stat(rows.length?qbDate(rows[0].created_at):'—','Last attempt','var(--primary)')+
       '</div>'+
       '<div class="qb-card"><div class="qb-card-title">Your quizzes</div><div style="overflow-x:auto"><table class="qb-table">'+
-        '<thead><tr><th>Quiz</th><th>Status</th><th>Score</th><th>Attempt</th><th>Taken on</th><th></th></tr></thead><tbody>'+
+        '<thead><tr><th>Quiz</th><th>Status</th><th>Best score</th><th>Tries</th><th>Taken on</th><th></th></tr></thead><tbody>'+
         quizzes.map(function(q){
           const s=byQuiz[q.title];
           const status=!s?'<span class="qb-status mr-none">Not started</span>':s.best.passed?'<span class="qb-status qb-pub">✓ Passed</span>':'<span class="qb-status qb-draft">Not passed yet</span>';
           const left=ATT_MAX-(s?s.n:0);
-          const go=s&&left<=0&&!s.best.passed?'<span class="qb-sub" style="color:#b91c1c;font-weight:700">Attempt used</span>':q.tab&&!(s&&s.best.passed)?'<button class="qb-link" onclick="swId(\''+q.tab+'\')">'+(s?'Retake':'Take quiz')+' →</button>':'';
+          const go=s&&left<=0?'<span class="qb-sub" style="color:'+(s.best.passed?'var(--muted)':'#b91c1c')+';font-weight:700">Both tries used</span>':q.tab?'<button class="qb-link" onclick="swId(\''+q.tab+'\')">'+(s?'Retake (last try)':'Take quiz')+' →</button>':'';
           return '<tr><td><strong>'+qbEsc(q.title)+'</strong></td><td>'+status+'</td>'+
             '<td>'+(s?'<strong style="color:'+(s.best.passed?'#16a34a':'#dc2626')+'">'+s.best.score+'%</strong> <span class="qb-sub">('+s.best.correct+'/'+s.best.total+')</span>':'—')+'</td>'+
             '<td style="text-align:center">'+(s?s.n:0)+' / '+ATT_MAX+'</td><td>'+(s?qbDate(s.last.created_at):'—')+'</td><td>'+go+'</td></tr>';
@@ -22234,9 +22234,9 @@ function myResultsLoad(){
       '</tbody></table></div></div>'+
       '<div class="qb-card"><div class="qb-card-title">Your results <span class="qb-pill">'+rows.length+'</span></div>'+
         (rows.length?'<div style="overflow-x:auto;max-height:420px;overflow-y:auto"><table class="qb-table">'+
-          '<thead><tr><th>Date</th><th>Quiz</th><th>Score</th><th>Result</th></tr></thead><tbody>'+
+          '<thead><tr><th>Date</th><th>Quiz</th><th>Try</th><th>Score</th><th>Result</th></tr></thead><tbody>'+
           rows.map(function(r){
-            return '<tr><td style="white-space:nowrap">'+qbEsc(mrTime(r.created_at))+'</td><td>'+qbEsc(r.quiz)+'</td>'+
+            return '<tr><td style="white-space:nowrap">'+qbEsc(mrTime(r.created_at))+'</td><td>'+qbEsc(r.quiz)+'</td><td style="text-align:center">'+r.tryNo+'</td>'+
               '<td><strong>'+r.score+'%</strong> <span class="qb-sub">('+r.correct+'/'+r.total+')</span></td>'+
               '<td>'+(r.ended_early?'<span class="qb-status exam-flag bad">⛔ Ended</span><div class="exam-reason">'+qbEsc(r.end_reason||'Left the quiz screen')+'</div>':r.left_count?'<span class="qb-status exam-flag">'+(r.passed?'Passed':'Not passed')+' · ⚠️ warned once</span><div class="exam-reason">'+qbEsc((r.end_reason||'').replace(/^Warned once: /,''))+'</div>':r.passed?'<span class="qb-status qb-pub">Passed</span>':'<span class="qb-status qb-draft">Not passed</span>')+'</td></tr>';
           }).join('')+'</tbody></table></div>'
@@ -22265,9 +22265,10 @@ window.sw=function(id,btn){
 // Leaving the quiz screen (another browser tab or app, clicking outside the window, leaving full screen,
 // printing): the first time is a warning, the second time ends the quiz. Closing the page ends it at once.
 // The result is saved with the reason, which the person and the admins can see. Each person can take each
-// quiz once (ATT_MAX; the server enforces this too) — an admin can allow another try by deleting the result.
+// quiz twice (ATT_MAX; the server enforces this too); the 2nd try is optional and the best score counts.
+// An admin can give a try back by deleting its result.
 // (A web page can't stop someone using another device — it can only notice leaving this screen.)
-const ATT_MAX=1;
+const ATT_MAX=2;
 const EXAM={on:false,el:null,left:0,ended:false,reason:'',finish:null,title:'',lastHit:0};
 let EXAM_LAST={left:0,ended:false,reason:''};
 let ATT_USED={}; // quiz title -> attempts used by the signed-in person
@@ -22287,6 +22288,12 @@ function attQuizzes(){
   });
   return list.filter(function(q){return q.title&&q.btn;});
 }
+// The Retake button on each quiz's result screen (shown to staff only while they have a try left).
+function attRetakes(){
+  const list=[{title:'HIPAA & Privacy',sel:'#hq-results button[onclick^="hqRetake"]'},{title:'SBAR Clinical Communication',sel:'#sbar-result button[onclick="sbarInit()"]'}];
+  Object.keys(gqState).forEach(function(p){list.push({title:GQ_TITLES[p]||gqExtraTitles[p],sel:'#gq-'+p+'-result button[onclick^="gqRetry"]'});});
+  return list;
+}
 function attRender(){
   const staff=AUTH_USER&&!authIsAdmin();
   attQuizzes().forEach(function(q){
@@ -22295,14 +22302,23 @@ function attRender(){
     if(!n){n=document.createElement('div');n.className='att-note';q.btn.insertAdjacentElement('beforebegin',n);}
     const left=attLeft(q.title);
     n.classList.toggle('none',left<=0);
-    n.innerHTML=left<=0?'✓ You have already taken this quiz — one attempt only. See your result in <a href="#myresults" onclick="swId(\'myresults\');return false">My Quiz Results</a>.'
-      :'⚠️ One attempt only · 🔒 Exam mode: leaving the quiz screen once = warning, twice = the quiz ends';
+    n.innerHTML=left<=0?'✓ You have used both tries for this quiz. See your results in <a href="#myresults" onclick="swId(\'myresults\');return false">My Quiz Results</a>.'
+      :(left<ATT_MAX?'🔁 Last try (2nd of 2) — your best score counts':'⚠️ 2 tries per quiz — the 2nd try is optional')+' · 🔒 Exam mode: leaving the quiz screen once = warning, twice = the quiz ends';
     q.btn.style.display=left<=0?'none':'';
+  });
+  attRetakes().forEach(function(q){
+    document.querySelectorAll(q.sel).forEach(function(b){
+      if(!b.dataset.label)b.dataset.label=b.textContent;
+      const left=staff?attLeft(q.title):ATT_MAX;
+      b.classList.toggle('att-no-retake',left<=0);
+      b.textContent=b.dataset.label+(staff&&left===1?' (last try)':'');
+    });
   });
 }
 function attCanStart(title){
-  if(!AUTH_USER||authIsAdmin()||attLeft(title)>0)return true;
-  alert('You have already taken "'+title+'". Each quiz can be taken only once. Please contact your supervisor if you need another try.');
+  if(!AUTH_USER||authIsAdmin()||attLeft(title)>=ATT_MAX)return true;
+  if(attLeft(title)>0)return confirm('This is your 2nd and last try for "'+title+'". Your best score counts.\n\nStart the quiz now?');
+  alert('You have used both tries for "'+title+'". Each quiz can be taken '+ATT_MAX+' times. Please contact your supervisor if you need another try.');
   return false;
 }
 function examStart(el,finish,title){
@@ -22313,7 +22329,7 @@ function examStart(el,finish,title){
   const s=document.getElementById('si');if(s){clearS();s.blur();}
   el.querySelectorAll('.exam-ended-note').forEach(function(x){x.remove();});
   el.classList.add('exam-on');document.body.classList.add('exam-active');
-  el.insertAdjacentHTML('afterbegin','<div class="exam-bar">🔒 Exam mode — one attempt only. Stay on this screen: the 1st time you leave you get a warning, the 2nd time the quiz ends. <span class="exam-left">Warnings: 0 / 1</span></div>');
+  el.insertAdjacentHTML('afterbegin','<div class="exam-bar">🔒 Exam mode — this counts as one of your 2 tries. Stay on this screen: the 1st time you leave you get a warning, the 2nd time the quiz ends. <span class="exam-left">Warnings: 0 / 1</span></div>');
   el.scrollTop=0;
   examFullscreen();
 }
@@ -22342,15 +22358,16 @@ function examLeft(why,force){
   if(EXAM.left===1&&!force){
     EXAM.reason='Warned once: '+why;
     const tag=EXAM.el&&EXAM.el.querySelector('.exam-left');if(tag)tag.textContent='Warnings: 1 / 1';
-    w.querySelector('.box').innerHTML='<h3>⚠️ Warning — you left the quiz</h3><p>'+qbEsc(why)+'<br>This has been recorded and your supervisor can see it.<br><strong>If you leave the quiz screen again, the quiz will end and you will not be able to take it again.</strong></p><button onclick="examResume()">Return to the quiz</button>';
+    w.querySelector('.box').innerHTML='<h3>⚠️ Warning — you left the quiz</h3><p>'+qbEsc(why)+'<br>This has been recorded and your supervisor can see it.<br><strong>If you leave the quiz screen again, the quiz will end and this try will be used up.</strong></p><button onclick="examResume()">Return to the quiz</button>';
     w.style.display='flex';
     return;
   }
   EXAM.ended=true;EXAM.reason=(EXAM.left>1?'Quiz ended — left the quiz screen a 2nd time: ':'Quiz ended: ')+why;
   const el=EXAM.el,fin=EXAM.finish;
   if(fin)fin(); // ends exam mode, scores and saves the attempt with the reason
+  const triesLeft=AUTH_USER&&!authIsAdmin()?attLeft(EXAM.title):ATT_MAX;
   const msg='⛔ <strong>Your quiz was ended.</strong> '+qbEsc(why)+(EXAM_LAST.left>1?' (2nd time — you had already been warned.)':'')+
-    ' Unanswered questions count as wrong. You cannot take this quiz again. Your supervisor can see this.';
+    ' Unanswered questions count as wrong.'+(triesLeft<=0?' You have used both tries for this quiz.':triesLeft===1?' You have 1 try left for this quiz.':'')+' Your supervisor can see this.';
   const ab=el&&el.querySelector(':scope > .ab');
   if(ab)ab.insertAdjacentHTML('afterbegin','<div class="exam-ended-note">'+msg+'</div>');
   w.querySelector('.box').innerHTML='<h3>⛔ Quiz ended</h3><p>'+msg+'</p><button onclick="document.getElementById(\'exam-warn\').style.display=\'none\'">OK</button>';
@@ -22380,6 +22397,9 @@ window.addEventListener('pagehide',function(){if(EXAM.on)examLeft('Closed or lef
 (function(){
   const before=function(name){const orig=window[name];window[name]=function(){examEnd();return orig.apply(this,arguments);};};
   before('hqFinish');before('sbarResults');before('gqFinish');
+  // a Retake brings back the start screen: show how many tries are left there
+  const after=function(name){const orig=window[name];window[name]=function(){const r=orig.apply(this,arguments);attRender();return r;};};
+  after('hqRetake');after('sbarInit');after('gqRetry');
 })();
 
 // ── Easier navigation: open at the top, Back button + links work, Expand/Collapse all, back-to-top ──

@@ -54,7 +54,7 @@ export function ensureSchema() {
       ALTER TABLE quiz_results ADD COLUMN IF NOT EXISTS left_count INTEGER NOT NULL DEFAULT 0;
       ALTER TABLE quiz_results ADD COLUMN IF NOT EXISTS ended_early BOOLEAN NOT NULL DEFAULT false;
       ALTER TABLE quiz_results ADD COLUMN IF NOT EXISTS end_reason TEXT;
-      -- quiz attempts run on the server (api/exam.js); one per person per quiz
+      -- quiz attempts run on the server (api/exam.js); up to 2 tries per person per quiz (try_no 1, 2)
       CREATE TABLE IF NOT EXISTS exam_attempts (
         id          BIGSERIAL PRIMARY KEY,
         user_id     BIGINT      NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -67,9 +67,11 @@ export function ensureSchema() {
         reason      TEXT,
         status      TEXT        NOT NULL DEFAULT 'open',
         started_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
-        finished_at TIMESTAMPTZ,
-        UNIQUE (user_id, quiz_key)
+        finished_at TIMESTAMPTZ
       );
+      ALTER TABLE exam_attempts ADD COLUMN IF NOT EXISTS try_no INTEGER NOT NULL DEFAULT 1;
+      ALTER TABLE exam_attempts DROP CONSTRAINT IF EXISTS exam_attempts_user_id_quiz_key_key; -- the old one-try rule
+      CREATE UNIQUE INDEX IF NOT EXISTS exam_attempts_try_idx ON exam_attempts (user_id, quiz_key, try_no);
       ALTER TABLE quiz_results ADD COLUMN IF NOT EXISTS attempt_id BIGINT REFERENCES exam_attempts(id) ON DELETE SET NULL;
       -- failed sign-ins, for rate limiting by network address (instead of locking people's accounts)
       CREATE TABLE IF NOT EXISTS login_failures (
