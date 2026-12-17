@@ -19743,17 +19743,17 @@ document.addEventListener('DOMContentLoaded',function(){
 <div id="panel-contentupd" class="tab-panel">
   <div class="dept-hdr">
     <h2>📝 Content Updates — Admin</h2>
-    <p>Give new information for one card of the manual — type it or upload a file. The AI on the office Mac mini adds what is new and updates what changed, keeping everything else the same. You compare the old and new version, and nothing changes on the site until you approve it.</p>
+    <p>Give new information for a department — type it, upload a file, or both. Choose a card if you know where it belongs, or let the AI read the department and find the card(s) that need to change (or tell you that the manual already says it). The AI adds what is new and updates what changed, keeping everything else the same. You compare the old and new version, and nothing changes on the site until you approve it.</p>
     <div class="tags"><span class="tag">Admin Only</span><span class="tag">AI Assisted</span><span class="tag">Approve Before Publishing</span></div>
   </div>
 
   <div id="cu-setup" class="qb-card" style="display:none"></div>
 
   <div class="qb-card" id="cu-form">
-    <div class="qb-card-title">1 · Choose the card to update</div>
+    <div class="qb-card-title">1 · Choose the department</div>
     <div class="qb-grid">
       <label class="qb-field"><span>Department *</span><select id="cu-dept" onchange="cuFillCards()"><option value="">Loading…</option></select></label>
-      <label class="qb-field" style="grid-column:span 2"><span>Card *</span><select id="cu-card" onchange="cuCheck()"></select></label>
+      <label class="qb-field" style="grid-column:span 2"><span>Card (optional)</span><select id="cu-card" onchange="cuCheck()"></select></label>
     </div>
     <div style="margin-top:8px"><button type="button" class="qb-link" id="cu-open" onclick="cuOpenCard()" style="display:none">👁 Open this card in the manual</button></div>
 
@@ -19766,7 +19766,7 @@ document.addEventListener('DOMContentLoaded',function(){
     </div>
     <input id="cu-file" type="file" accept=".pptx,.pdf,.docx,.txt,.md,.csv" style="display:none" onchange="cuFileChosen(this.files);this.value=''">
     <div id="cu-files" class="qb-files"></div>
-    <label class="qb-field" style="margin-top:12px"><span>New information * <span id="cu-count" style="font-weight:400"></span></span>
+    <label class="qb-field" style="margin-top:12px"><span>New information * — upload a file above, type here, or both <span id="cu-count" style="font-weight:400"></span></span>
       <textarea id="cu-info" rows="9" maxlength="20000" placeholder="Write the new or changed information in your own words, e.g.&#10;“Billing: the new fax number for Aetna appeals is 555-0100. Claims must now be submitted within 60 days instead of 90.”" oninput="cuCheck()" style="padding:10px;border:1px solid var(--border);border-radius:8px;font:inherit;font-size:14px;resize:vertical"></textarea>
     </label>
     <div id="cu-checks" class="qb-checks"></div>
@@ -22412,7 +22412,7 @@ function myResultsRender(){
 // The admin picks a card and gives new information; the AI on the Mac mini merges it in (api/content.js);
 // the admin compares old and new here and approves before anything changes on the site.
 const CU_MAX_CARD=32000,CU_MAX_INFO=20000;
-const CU_STATUS={pending:'AI working…',ready:'Ready to review',applied:'Published',rejected:'Discarded',failed:'Failed'};
+const CU_STATUS={pending:'AI working…',ready:'Ready to review',no_change:'No change needed',applied:'Published',rejected:'Discarded',failed:'Failed'};
 let cuSections=null,cuUpdates=[],cuOpenId=null,cuPollTimer=null,cuPollUntil=0,cuFileName='';
 function cuApi(method,path,body){
   const opts={method:method,credentials:'same-origin',headers:{}};
@@ -22449,11 +22449,11 @@ function cuLoadSections(){
 function cuFillCards(keep){
   const p=(cuSections||[]).find(function(x){return x.panel===document.getElementById('cu-dept').value;});
   const c=document.getElementById('cu-card');
-  c.innerHTML=p?'<option value="">Choose a card…</option>'+p.cards.map(function(k){
+  c.innerHTML=p?'<option value="">✨ Let the AI find the right card(s)</option>'+p.cards.map(function(k){
     const big=k.chars>CU_MAX_CARD;
     return '<option value="'+k.index+'"'+(big?' disabled':'')+'>'+qbEsc(k.title)+(big?' — too big for the AI, update by hand':'')+'</option>';
   }).join(''):'<option value="">Choose a department first</option>';
-  if(keep!==undefined)c.value=String(keep);
+  if(keep!==undefined&&keep!==null)c.value=String(keep);
   cuCheck();
 }
 function cuCheck(){
@@ -22508,10 +22508,11 @@ document.addEventListener('DOMContentLoaded',function(){
 async function cuSend(){
   const panel=document.getElementById('cu-dept').value,card=document.getElementById('cu-card').value;
   const info=document.getElementById('cu-info').value.trim();
-  if(!panel||card===''){cuMsg('Choose the department and the card first.',true);return;}
-  if(info.length<5){cuMsg('Write or upload the new information first.',true);return;}
+  if(!panel){cuMsg('Choose the department first.',true);return;}
+  if(info.length<5){cuMsg('Upload a file or write the new information first.',true);return;}
   if(info.length>CU_MAX_INFO){cuMsg('The text is too long. Send only the part that belongs to this card.',true);return;}
-  const body={panel:panel,card_index:Number(card),info:info,file_name:cuFileName};
+  const body={panel:panel,info:info,file_name:cuFileName};
+  if(card!=='')body.card_index=Number(card);
   if(qbFindPhi(info).length){
     if(!await siteConfirm('This text may contain patient information. Patient details must never go into the manual. Send it anyway?',{title:'Possible patient information',ok:'Send anyway',danger:true}))return;
     body.phi_confirmed=true;
@@ -22540,7 +22541,8 @@ function cuLoad(){
     document.getElementById('cu-empty').style.display=cuUpdates.length?'none':'';
     document.getElementById('cu-tbody').innerHTML=cuUpdates.map(function(u){
       const label=u.status==='ready'?'Review →':'View';
-      return '<tr'+(Number(u.id)===cuOpenId?' style="background:#f0f9ff"':'')+'><td><strong>'+qbEsc(u.card_title)+'</strong><div class="qb-sub">'+qbEsc(u.department)+'</div></td>'+
+      const title=u.card_title||(u.status==='pending'?'AI is finding the card(s)…':u.status==='no_change'?'Already in the manual — nothing to change':'(no card chosen)');
+      return '<tr'+(Number(u.id)===cuOpenId?' style="background:#f0f9ff"':'')+'><td><strong>'+qbEsc(title)+'</strong><div class="qb-sub">'+qbEsc(u.department)+(u.group_size>1?' · part of one request ('+u.group_size+' cards)':'')+'</div></td>'+
         '<td>'+qbEsc(u.requested_by_name||'Admin')+'<div class="qb-sub">'+cuWhen(u.created_at)+'</div></td>'+
         '<td><span class="cu-st cu-st-'+qbEsc(u.status)+'">'+qbEsc(CU_STATUS[u.status]||u.status)+'</span></td>'+
         '<td class="qb-actions"><button class="qb-link" onclick="cuOpen('+u.id+')">'+label+'</button></td></tr>';
@@ -22557,27 +22559,26 @@ function cuOpen(id,quiet){
     const u=r.update;
     box.style.display='';
     box.innerHTML=cuRenderUpdate(u);
+    const row=cuUpdates.find(function(x){return Number(x.id)===id;});
+    if(row&&(row.status!==u.status||row.card_title!==u.card_title))cuLoad(); // e.g. the AI picked the card(s)
     if(u.status==='pending'){
       if(!cuPollUntil)cuPollUntil=Date.now()+25*60*1000;
       const onPage=document.getElementById('panel-contentupd').classList.contains('active');
       if(onPage&&Date.now()<cuPollUntil)cuPollTimer=setTimeout(function(){cuOpen(id,true);},6000);
-    }else{
-      cuPollUntil=0;
-      const row=cuUpdates.find(function(x){return Number(x.id)===id;});
-      if(row&&row.status!==u.status)cuLoad();
-    }
+    }else cuPollUntil=0;
   }).catch(function(e){if(!quiet)box.innerHTML='<div class="qb-check bad">'+qbEsc(e.message)+'</div>';});
 }
 function cuCloseReview(){cuOpenId=null;clearTimeout(cuPollTimer);cuPollUntil=0;document.getElementById('cu-review').style.display='none';cuLoad();}
 function cuRenderUpdate(u){
   let h='<div class="qb-card-title" style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap">'+
-    '<span>'+qbEsc(u.department)+' → '+qbEsc(u.card_title)+' <span class="cu-st cu-st-'+qbEsc(u.status)+'">'+qbEsc(CU_STATUS[u.status]||u.status)+'</span></span>'+
+    '<span>'+qbEsc(u.department)+' → '+qbEsc(u.card_title||(u.status==='pending'?'finding the card(s)…':'whole department'))+' <span class="cu-st cu-st-'+qbEsc(u.status)+'">'+qbEsc(CU_STATUS[u.status]||u.status)+'</span></span>'+
     '<button class="qb-link" onclick="cuCloseReview()">✕ Close</button></div>'+
     '<div class="qb-sub" style="margin:-8px 0 12px">Sent by '+qbEsc(u.requested_by_name||'an admin')+' · '+cuWhen(u.created_at)+(u.file_name?' · from file “'+qbEsc(u.file_name)+'”':'')+'</div>';
   if(u.status==='pending'){
     const waiting=u.job&&u.job.status==='queued';
     const minutes=(Date.now()-new Date(u.created_at).getTime())/60000;
-    h+='<div class="qb-check" style="background:#f0f9ff;color:#0c4a6e">⏳ <strong>'+(waiting?'Waiting for the AI on the office Mac mini…':'The AI is updating the card…')+'</strong> '+
+    const finding=u.card_index===null||u.card_index===undefined;
+    h+='<div class="qb-check" style="background:#f0f9ff;color:#0c4a6e">⏳ <strong>'+(waiting?'Waiting for the AI on the office Mac mini…':finding?'The AI is reading the department to find which card(s) need to change…':'The AI is updating the card…')+'</strong> '+
       'Usually under a minute; a big card can take a few minutes. You can leave this page and come back to <em>Content Updates</em> later.'+
       (waiting&&minutes>3?'<br><strong>Still waiting after '+Math.round(minutes)+' minutes?</strong> The Mac mini or its AI worker may be off — please check it.':'')+
       (u.job&&u.job.error?'<br>First try did not work ('+qbEsc(u.job.error)+'); trying again.':'')+'</div>';
@@ -22586,7 +22587,17 @@ function cuRenderUpdate(u){
     h+='<div class="qb-check bad">✗ '+qbEsc(u.error||'The AI could not update this card.')+'</div>'+
       '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="qb-btn" onclick="cuRetry('+u.id+')">↺ Put the information back in the form</button>'+
       '<button class="qb-btn qb-btn-gray" onclick="cuReject('+u.id+')">Discard</button></div>';
+  }else if(u.status==='no_change'){
+    h+='<div class="qb-check ok">✓ <strong>Nothing needs to change.</strong> '+qbEsc(u.note||u.changes||'The manual already contains this information.')+'</div>'+
+      '<div class="qb-sub" style="margin-top:8px">Think something should change? Put the information back in the form, choose the card yourself, and send it again.</div>'+
+      '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="qb-btn qb-btn-sec" onclick="cuRetry('+u.id+')">↺ Put the information back in the form</button></div>'+
+      '<details style="margin-top:12px"><summary style="cursor:pointer;font-weight:600;color:var(--primary)">The information that was sent</summary><div class="qb-pre" style="margin-top:8px">'+qbEsc(u.info)+'</div></details>';
+  }else if(!u.new_html){
+    if(u.status==='rejected')h+='<div class="qb-check" style="background:#f1f5f9">Cancelled'+(u.decided_by_name?' by '+qbEsc(u.decided_by_name):'')+' — nothing on the site was changed.</div>';
+    h+='<details style="margin-top:12px"><summary style="cursor:pointer;font-weight:600;color:var(--primary)">The information that was sent</summary><div class="qb-pre" style="margin-top:8px">'+qbEsc(u.info)+'</div></details>';
   }else{
+    if(u.note)h+='<div class="qb-check" style="background:#f0f9ff;color:#0c4a6e">🎯 <strong>Why this card:</strong> '+qbEsc(u.note)+'</div>';
+    if(u.group_size>1)h+='<div class="qb-check" style="background:#f0f9ff;color:#0c4a6e;margin-top:6px">This request changes <strong>'+u.group_size+' cards</strong>. Each one is reviewed and approved separately — see the list below.</div>';
     if(u.status==='applied')h+='<div class="qb-check ok">✓ Published '+cuWhen(u.decided_at)+(u.decided_by_name?' by '+qbEsc(u.decided_by_name):'')+'. The live site shows it about 1–2 minutes after publishing.</div>';
     if(u.status==='rejected')h+='<div class="qb-check" style="background:#f1f5f9">Discarded'+(u.decided_by_name?' by '+qbEsc(u.decided_by_name):'')+' — nothing on the site was changed.</div>';
     if(u.status==='ready')h+='<div class="qb-check warn">👀 <strong>Check the changes below.</strong> The AI can make mistakes — make sure nothing important was removed or changed by accident. Nothing changes on the site until you approve.</div>';
