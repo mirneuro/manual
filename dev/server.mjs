@@ -5,6 +5,7 @@
 // - Pages are served from the repo root; middleware.js guards them exactly as on Vercel.
 // - /api/<name> runs the handler in api/<name>.js.
 // - The database is a local PGlite Postgres stored in .localdb/ (never the production Neon database).
+// - Approved content updates are written to this folder's index.html (see git diff), not to GitHub.
 // - ADMIN_PASSWORD and SESSION_SECRET come from .env.local; on first run the file is created with
 //   random values. Open .env.local to see the master admin password for the first-time setup page.
 
@@ -39,6 +40,8 @@ for (const line of fs.readFileSync(ENV_FILE, 'utf8').split(/\r?\n/)) {
 }
 // Always the local database, even if .env.local holds a production DATABASE_URL.
 process.env.DATABASE_URL = `postgres://postgres:postgres@127.0.0.1:${DB_PORT}/postgres`;
+// Content updates (api/content.js) change this computer's index.html, never the GitHub repository.
+process.env.CONTENT_LOCAL_FILE ||= path.join(ROOT, 'index.html');
 
 // ── Local Postgres (PGlite) ──────────────────────────────────────────────────
 const db = await PGlite.create(path.join(ROOT, '.localdb'));

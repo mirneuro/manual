@@ -1,11 +1,12 @@
-// AI quiz generation through a job queue.
+// AI work through a job queue: quiz generation (kind 'quiz') and content updates of the manual (kind 'content',
+// see api/content.js; the result waits for an admin's approval there).
 //
 // The AI model (Ollama on the practice's Mac mini) is never reachable from the internet. Instead a small
 // worker on the Mac asks this API for work, runs the model locally, and sends the reply back. The quiz is
 // saved as a DRAFT (source 'ai') for an admin to review before publishing.
 //
 // Admin (signed-in admin, or the x-admin-password header):
-//   GET    /api/ai-quiz              { jobs }  queued/working jobs, plus those finished in the last day
+//   GET    /api/ai-quiz              { jobs }  quiz jobs queued/working, plus those finished in the last day
 //   GET    /api/ai-quiz?id=5         { job }
 //   POST   /api/ai-quiz              { material_id, count? }  → 201 { job }  (queues a job)
 //   DELETE /api/ai-quiz?id=5         cancel a job that has not finished
@@ -24,17 +25,16 @@
 // Optional environment variables: AI_MODEL (default gpt-oss:20b), AI_REASONING_EFFORT (low|medium|high,
 // default medium), AI_MAX_INPUT_CHARS (default 40000).
 
-import { getCache } from '@vercel/functions';
 import {
   pool, getAuth, parseBody, parseId, cleanLine, cleanText, validateQuestions, withErrors,
 } from './_lib.js';
+import { isMarkedIdle, markIdle, clearIdle } from './_queue.js';
+import { buildContentMessages, parseContentReply, checkSection } from './_content.js';
 
 const MIN_COUNT = 3;
 const MAX_COUNT = 40; // room for a bigger bank, so each attempt can draw a different set
 const MAX_ATTEMPTS = 2;
 const STALE_MINUTES = 20;     // a job "working" longer than this is given back (or failed)
-const IDLE_TTL = 1800;        // seconds the idle marker lives
-const IDLE_KEY = 'mn-ai-jobs-idle';
 const JOB_COLUMNS = `id, material_id, count, status, attempts, quiz_id, error, created_at, started_at, finished_at,
   (SELECT title FROM training_materials m WHERE m.id = ai_jobs.material_id) AS material_title`;
 
@@ -44,17 +44,6 @@ function settings() {
     effort: ['low', 'medium', 'high'].includes(process.env.AI_REASONING_EFFORT) ? process.env.AI_REASONING_EFFORT : 'medium',
     maxInput: Number(process.env.AI_MAX_INPUT_CHARS) > 0 ? Number(process.env.AI_MAX_INPUT_CHARS) : 40_000,
   };
-}
-
-// ── Idle marker (Runtime Cache; failures only mean an extra database check) ──
-async function isMarkedIdle() {
-  try { return (await getCache().get(IDLE_KEY)) === 'idle'; } catch (err) { console.warn('cache get failed:', err.message); return false; }
-}
-async function markIdle() {
-  try { await getCache().set(IDLE_KEY, 'idle', { ttl: IDLE_TTL }); } catch (err) { console.warn('cache set failed:', err.message); }
-}
-async function clearIdle() {
-  try { await getCache().delete(IDLE_KEY); } catch (err) { console.warn('cache delete failed:', err.message); }
 }
 
 // ── Prompt ──
@@ -97,18 +86,20 @@ async function claim(res) {
   if (await isMarkedIdle()) return res.status(200).json({ job: null });
 
   // Jobs whose worker vanished: fail them after MAX_ATTEMPTS, otherwise they are picked up again below.
-  await pool.query(
+  const stale = await pool.query(
     `UPDATE ai_jobs SET status = 'failed', error = 'The AI worker stopped before finishing.', finished_at = now(), updated_at = now()
-      WHERE status = 'working' AND started_at < now() - interval '${STALE_MINUTES} minutes' AND attempts >= $1`,
+      WHERE status = 'working' AND started_at < now() - interval '${STALE_MINUTES} minutes' AND attempts >= $1
+      RETURNING update_id`,
     [MAX_ATTEMPTS]
   );
+  for (const r of stale.rows) if (r.update_id) await contentFailed(r.update_id, 'The AI worker stopped before finishing.');
   const { rows } = await pool.query(
     `UPDATE ai_jobs SET status = 'working', attempts = attempts + 1, started_at = now(), error = '', updated_at = now()
       WHERE id = (
         SELECT id FROM ai_jobs
          WHERE status = 'queued' OR (status = 'working' AND started_at < now() - interval '${STALE_MINUTES} minutes')
          ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED)
-      RETURNING id, material_id, count`
+      RETURNING id, material_id, count, kind, update_id`
   );
   const job = rows[0];
   if (!job) {
@@ -118,6 +109,24 @@ async function claim(res) {
   }
 
   const cfg = settings();
+  if (job.kind === 'content') {
+    const u = await pool.query('SELECT department, card_title, old_html, info FROM content_updates WHERE id = $1', [job.update_id]);
+    if (!u.rows.length) { await pool.query(`UPDATE ai_jobs SET status = 'cancelled', finished_at = now() WHERE id = $1`, [job.id]); return res.status(200).json({ job: null }); }
+    const upd = u.rows[0];
+    return res.status(200).json({
+      job: {
+        id: job.id,
+        material_title: `Content update: ${upd.department} → ${upd.card_title}`,
+        truncated: false,
+        request: {
+          model: cfg.model,
+          reasoning_effort: 'low', // mostly copying the card; little reasoning needed, and much faster
+          messages: buildContentMessages(upd),
+          temperature: 0.1,
+        },
+      },
+    });
+  }
   const m = await pool.query('SELECT id, title, department, content FROM training_materials WHERE id = $1', [job.material_id]);
   const material = m.rows[0];
   const truncated = material.content.length > cfg.maxInput;
@@ -141,6 +150,8 @@ async function claim(res) {
 async function complete(req, res, id) {
   const body = parseBody(req);
   if (!body || typeof body.reply !== 'string') return res.status(400).json({ error: 'reply (text) is required.' });
+  const k = await pool.query('SELECT kind, update_id FROM ai_jobs WHERE id = $1', [id]);
+  if (k.rows[0]?.kind === 'content') return completeContent(res, id, k.rows[0].update_id, body.reply);
   const { rows } = await pool.query(
     `SELECT j.id, j.status, j.count, m.id AS material_id, m.title, m.department, length(m.content) AS chars
        FROM ai_jobs j JOIN training_materials m ON m.id = j.material_id WHERE j.id = $1`, [id]
@@ -189,17 +200,58 @@ async function complete(req, res, id) {
   }
 }
 
+// ── Content updates ──
+async function contentFailed(updateId, message) {
+  await pool.query(
+    `UPDATE content_updates SET status = 'failed', error = $2, updated_at = now() WHERE id = $1 AND status = 'pending'`,
+    [updateId, cleanLine(message, 500)]
+  );
+}
+
+async function completeContent(res, id, updateId, reply) {
+  const u = await pool.query('SELECT old_html FROM content_updates WHERE id = $1', [updateId]);
+  if (!u.rows.length) return res.status(404).json({ error: 'Content update not found.' });
+  const parsed = parseContentReply(reply);
+  if (!parsed) {
+    console.error('AI content reply without a card:', reply.slice(0, 500));
+    return fail(res, id, 'The AI did not return the updated card.');
+  }
+  const problems = checkSection(u.rows[0].old_html, parsed.html);
+  if (problems.length) return fail(res, id, problems[0]);
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const job = await client.query(
+      `UPDATE ai_jobs SET status = 'done', finished_at = now(), updated_at = now() WHERE id = $1 AND status = 'working'`, [id]
+    );
+    if (!job.rowCount) { await client.query('ROLLBACK'); return res.status(409).json({ error: 'Job was cancelled.' }); }
+    await client.query(
+      `UPDATE content_updates SET status = 'ready', new_html = $2, changes = $3, error = '', updated_at = now()
+        WHERE id = $1 AND status = 'pending'`,
+      [updateId, parsed.html, parsed.changes]
+    );
+    await client.query('COMMIT');
+    return res.status(200).json({ status: 'ready', update_id: updateId });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
 async function fail(res, id, message) {
   const msg = cleanLine(message || 'The AI worker reported an error.', 500);
   const { rows } = await pool.query(
     `UPDATE ai_jobs
         SET status = CASE WHEN attempts < $3 THEN 'queued' ELSE 'failed' END,
             error = $2, finished_at = CASE WHEN attempts < $3 THEN NULL ELSE now() END, updated_at = now()
-      WHERE id = $1 AND status = 'working' RETURNING status`,
+      WHERE id = $1 AND status = 'working' RETURNING status, update_id`,
     [id, msg, MAX_ATTEMPTS]
   );
   if (!rows.length) return res.status(409).json({ error: 'Job is not running.' });
   if (rows[0].status === 'queued') await clearIdle();
+  else if (rows[0].update_id) await contentFailed(rows[0].update_id, msg);
   return res.status(200).json({ status: rows[0].status });
 }
 
@@ -231,7 +283,7 @@ export default function handler(req, res) {
       }
       const { rows } = await pool.query(
         `SELECT ${JOB_COLUMNS} FROM ai_jobs
-          WHERE status IN ('queued', 'working') OR finished_at > now() - interval '1 day'
+          WHERE kind = 'quiz' AND (status IN ('queued', 'working') OR finished_at > now() - interval '1 day')
           ORDER BY id DESC LIMIT 50`
       );
       return res.status(200).json({ jobs: rows });
