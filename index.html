@@ -22606,7 +22606,7 @@ function cuLoad(){
     document.getElementById('cu-tbody').innerHTML=cuUpdates.map(function(u){
       const label=u.status==='ready'?'Review →':'View';
       const title=u.card_title||(u.status==='pending'?'AI is finding the card(s)…':u.status==='no_change'?'Already in the manual — nothing to change':'(no card chosen)');
-      return '<tr'+(Number(u.id)===cuOpenId?' style="background:#f0f9ff"':'')+'><td><strong>'+qbEsc(title)+'</strong><div class="qb-sub">'+qbEsc(u.department)+(u.group_size>1?' · part of one request ('+u.group_size+' cards)':'')+'</div></td>'+
+      return '<tr'+(Number(u.id)===cuOpenId?' style="background:#f0f9ff"':'')+'><td><strong>'+qbEsc(title)+'</strong><div class="qb-sub">'+qbEsc(u.department)+(u.card_count>1?' · '+u.card_count+' cards':'')+'</div></td>'+
         '<td>'+qbEsc(u.requested_by_name||'Admin')+'<div class="qb-sub">'+cuWhen(u.created_at)+'</div></td>'+
         '<td><span class="cu-st cu-st-'+qbEsc(u.status)+'">'+qbEsc(CU_STATUS[u.status]||u.status)+'</span></td>'+
         '<td class="qb-actions"><button class="qb-link" onclick="cuOpen('+u.id+')">'+label+'</button></td></tr>';
@@ -22624,7 +22624,7 @@ function cuOpen(id,quiet){
     box.style.display='';
     box.innerHTML=cuRenderUpdate(u);
     const row=cuUpdates.find(function(x){return Number(x.id)===id;});
-    if(row&&(row.status!==u.status||row.card_title!==u.card_title))cuLoad(); // e.g. the AI picked the card(s)
+    if(!row||row.status!==u.status||row.card_title!==u.card_title)cuLoad(); // e.g. the AI picked the card(s)
     if(u.status==='pending'){
       if(!cuPollUntil)cuPollUntil=Date.now()+25*60*1000;
       const onPage=document.getElementById('panel-contentupd').classList.contains('active');
@@ -22633,7 +22633,37 @@ function cuOpen(id,quiet){
   }).catch(function(e){if(!quiet)box.innerHTML='<div class="qb-check bad">'+qbEsc(e.message)+'</div>';});
 }
 function cuCloseReview(){cuOpenId=null;clearTimeout(cuPollTimer);cuPollUntil=0;document.getElementById('cu-review').style.display='none';cuLoad();}
+function cuSentInfo(u){
+  return '<details style="margin-top:14px"><summary style="cursor:pointer;font-weight:600;color:var(--primary)">The information that was sent</summary><div class="qb-pre" style="margin-top:8px">'+qbEsc(u.info)+'</div></details>';
+}
+// One card of a request: why the AI chose it, what it changed, old vs new, previews.
+function cuRenderPart(p,several,canChoose){
+  let h='<div class="cu-part" style="'+(several?'border:1px solid var(--border);border-radius:12px;padding:14px;margin-top:14px;':'')+'">';
+  if(several){
+    h+='<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">'+
+      '<strong style="color:var(--primary);font-size:15px">'+qbEsc(p.card_title)+'</strong>'+
+      (canChoose?'<label style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;cursor:pointer"><input type="checkbox" class="cu-include" data-id="'+qbEsc(p.id)+'" checked> Publish this card</label>'
+        :'<span class="cu-st cu-st-'+qbEsc(p.status)+'">'+qbEsc(p.status==='rejected'?'Left out':CU_STATUS[p.status]||p.status)+'</span>')+'</div>';
+  }
+  if(p.note)h+='<div class="qb-check" style="background:#f0f9ff;color:#0c4a6e;margin-top:8px">🎯 <strong>Why this card:</strong> '+qbEsc(p.note)+'</div>';
+  if(p.status==='failed'){h+='<div class="qb-check bad" style="margin-top:8px">✗ '+qbEsc(p.error||'The AI could not update this card.')+'</div></div>';return h;}
+  if(p.status==='no_change'||!p.new_html){h+='<div class="qb-check ok" style="margin-top:8px">✓ This card already says this — no change needed.</div></div>';return h;}
+  const lines=(p.changes||'').split('\n').filter(Boolean);
+  h+='<div style="font-weight:700;margin:12px 0 6px;color:var(--primary)">What the AI says it changed</div>'+
+    (lines.length?'<ul class="cu-changes">'+lines.map(function(l){return '<li>'+qbEsc(l)+'</li>';}).join('')+'</ul>':'<div class="qb-sub" style="margin-bottom:10px">(no list given)</div>');
+  const d=cuDiff(cuText(p.old_html),cuText(p.new_html));
+  h+='<div style="font-weight:700;margin:6px 0 0;color:var(--primary)">Old vs. new — '+(d.added||d.removed?d.added+' line(s) added, '+d.removed+' removed':'no difference in the text')+'</div>'+
+    '<div class="cu-legend"><span><b style="background:#bbf7d0"></b>new / added</span><span><b style="background:#fecaca"></b>removed / old</span><span><b style="background:#f1f5f9"></b>unchanged</span></div>'+
+    '<div class="cu-diff">'+d.html+'</div>'+
+    '<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">'+
+      '<button class="qb-btn qb-btn-sec" onclick="cuPreview('+p.id+',\'new\')">👁 How the new card looks</button>'+
+      '<button class="qb-btn qb-btn-sec" onclick="cuPreview('+p.id+',\'old\')">👁 How the old card looked</button></div>'+
+    '<div id="cu-prev-'+p.id+'"></div></div>';
+  return h;
+}
 function cuRenderUpdate(u){
+  cuLastShown=u;
+  const parts=u.parts||[];
   let h='<div class="qb-card-title" style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap">'+
     '<span>'+qbEsc(u.department)+' → '+qbEsc(u.card_title||(u.status==='pending'?'finding the card(s)…':'whole department'))+' <span class="cu-st cu-st-'+qbEsc(u.status)+'">'+qbEsc(CU_STATUS[u.status]||u.status)+'</span></span>'+
     '<button class="qb-link" onclick="cuCloseReview()">✕ Close</button></div>'+
@@ -22641,65 +22671,59 @@ function cuRenderUpdate(u){
   if(u.status==='pending'){
     const waiting=u.job&&u.job.status==='queued';
     const minutes=(Date.now()-new Date(u.created_at).getTime())/60000;
-    const finding=u.card_index===null||u.card_index===undefined;
-    h+='<div class="qb-check" style="background:#f0f9ff;color:#0c4a6e">⏳ <strong>'+(waiting?'Waiting for the AI on the office Mac mini…':finding?'The AI is reading the department to find which card(s) need to change…':'The AI is updating the card…')+'</strong> '+
-      'Usually under a minute; a big card can take a few minutes. You can leave this page and come back to <em>Content Updates</em> later.'+
+    h+='<div class="qb-check" style="background:#f0f9ff;color:#0c4a6e">⏳ <strong>'+(waiting&&u.finding?'Waiting for the AI on the office Mac mini…':u.finding?'The AI is reading the department to find which card(s) need to change…':'The AI is updating '+(u.card_count>1?'the cards':'the card')+'…')+'</strong> '+
+      'Usually a minute or two; big cards can take longer. You can leave this page and come back to <em>Content Updates</em> later.'+
       (waiting&&minutes>3?'<br><strong>Still waiting after '+Math.round(minutes)+' minutes?</strong> The Mac mini or its AI worker may be off — please check it.':'')+
       (u.job&&u.job.error?'<br>First try did not work ('+qbEsc(u.job.error)+'); trying again.':'')+'</div>';
-    h+='<div style="margin-top:10px"><button class="qb-btn qb-btn-gray" onclick="cuReject('+u.id+')">Cancel</button></div>';
-  }else if(u.status==='failed'){
-    h+='<div class="qb-check bad">✗ '+qbEsc(u.error||'The AI could not update this card.')+'</div>'+
-      '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="qb-btn" onclick="cuRetry('+u.id+')">↺ Put the information back in the form</button>'+
-      '<button class="qb-btn qb-btn-gray" onclick="cuReject('+u.id+')">Discard</button></div>';
-  }else if(u.status==='no_change'){
-    h+='<div class="qb-check ok">✓ <strong>Nothing needs to change.</strong> '+qbEsc(u.note||u.changes||'The manual already contains this information.')+'</div>'+
+    h+='<div style="margin-top:10px"><button class="qb-btn qb-btn-gray" onclick="cuReject('+u.id+')">Cancel</button></div>'+cuSentInfo(u);
+    return h;
+  }
+  if(u.status==='no_change'&&!parts.some(function(p){return p.card_title;})){
+    h+='<div class="qb-check ok">✓ <strong>Nothing needs to change.</strong> '+qbEsc(u.note||'The manual already contains this information.')+'</div>'+
       '<div class="qb-sub" style="margin-top:8px">Think something should change? Put the information back in the form, choose the card yourself, and send it again.</div>'+
-      '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="qb-btn qb-btn-sec" onclick="cuRetry('+u.id+')">↺ Put the information back in the form</button></div>'+
-      '<details style="margin-top:12px"><summary style="cursor:pointer;font-weight:600;color:var(--primary)">The information that was sent</summary><div class="qb-pre" style="margin-top:8px">'+qbEsc(u.info)+'</div></details>';
-  }else if(!u.new_html){
-    if(u.status==='rejected')h+='<div class="qb-check" style="background:#f1f5f9">Cancelled'+(u.decided_by_name?' by '+qbEsc(u.decided_by_name):'')+' — nothing on the site was changed.</div>';
-    h+='<details style="margin-top:12px"><summary style="cursor:pointer;font-weight:600;color:var(--primary)">The information that was sent</summary><div class="qb-pre" style="margin-top:8px">'+qbEsc(u.info)+'</div></details>';
-  }else{
-    if(u.note)h+='<div class="qb-check" style="background:#f0f9ff;color:#0c4a6e">🎯 <strong>Why this card:</strong> '+qbEsc(u.note)+'</div>';
-    if(u.group_size>1)h+='<div class="qb-check" style="background:#f0f9ff;color:#0c4a6e;margin-top:6px">This request changes <strong>'+u.group_size+' cards</strong>. Each one is reviewed and approved separately — see the list below.</div>';
-    if(u.status==='applied')h+='<div class="qb-check ok">✓ Published '+cuWhen(u.decided_at)+(u.decided_by_name?' by '+qbEsc(u.decided_by_name):'')+'. The live site shows it about 1–2 minutes after publishing.</div>';
-    if(u.status==='rejected')h+='<div class="qb-check" style="background:#f1f5f9">Discarded'+(u.decided_by_name?' by '+qbEsc(u.decided_by_name):'')+' — nothing on the site was changed.</div>';
-    if(u.status==='ready')h+='<div class="qb-check warn">👀 <strong>Check the changes below.</strong> The AI can make mistakes — make sure nothing important was removed or changed by accident. Nothing changes on the site until you approve.</div>';
-    const lines=(u.changes||'').split('\n').filter(Boolean);
-    h+='<div style="font-weight:700;margin:14px 0 6px;color:var(--primary)">What the AI says it changed</div>'+
-      (lines.length?'<ul class="cu-changes">'+lines.map(function(l){return '<li>'+qbEsc(l)+'</li>';}).join('')+'</ul>':'<div class="qb-sub" style="margin-bottom:10px">(no list given)</div>');
-    const d=cuDiff(cuText(u.old_html),cuText(u.new_html||''));
-    h+='<div style="font-weight:700;margin:6px 0 0;color:var(--primary)">Old vs. new — '+(d.added||d.removed?d.added+' line(s) added, '+d.removed+' removed':'no difference in the text')+'</div>'+
-      '<div class="cu-legend"><span><b style="background:#bbf7d0"></b>new / added</span><span><b style="background:#fecaca"></b>removed / old</span><span><b style="background:#f1f5f9"></b>unchanged</span></div>'+
-      '<div class="cu-diff">'+d.html+'</div>'+
-      '<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">'+
-        '<button class="qb-btn qb-btn-sec" onclick="cuPreview('+u.id+',\'new\')">👁 How the new card looks</button>'+
-        '<button class="qb-btn qb-btn-sec" onclick="cuPreview('+u.id+',\'old\')">👁 How the old card looked</button></div>'+
-      '<div id="cu-prev"></div>'+
-      '<details style="margin-top:12px"><summary style="cursor:pointer;font-weight:600;color:var(--primary)">The information that was sent</summary><div class="qb-pre" style="margin-top:8px">'+qbEsc(u.info)+'</div></details>';
-    if(u.status==='ready'){
-      h+='<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;flex-wrap:wrap">'+
-        '<button class="qb-btn qb-btn-gray" onclick="cuReject('+u.id+')">✗ Discard</button>'+
-        '<button class="qb-btn qb-btn-green" id="cu-apply" onclick="cuApply('+u.id+')">✓ Approve &amp; publish</button></div>';
-    }
-    cuLastShown=u;
+      '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="qb-btn qb-btn-sec" onclick="cuRetry('+u.id+')">↺ Put the information back in the form</button></div>'+cuSentInfo(u);
+    return h;
+  }
+  const shown=parts.filter(function(p){return p.card_title;});
+  const ready=shown.filter(function(p){return p.status==='ready';});
+  if(u.status==='applied')h+='<div class="qb-check ok">✓ Published '+cuWhen(u.decided_at)+(u.decided_by_name?' by '+qbEsc(u.decided_by_name):'')+'. The live site shows it about 1–2 minutes after publishing.</div>';
+  if(u.status==='rejected')h+='<div class="qb-check" style="background:#f1f5f9">Discarded'+(u.decided_by_name?' by '+qbEsc(u.decided_by_name):'')+' — nothing on the site was changed.</div>';
+  if(u.status==='failed')h+='<div class="qb-check bad">✗ The AI could not finish this update.</div>'+
+    '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="qb-btn" onclick="cuRetry('+u.id+')">↺ Put the information back in the form</button>'+
+    '<button class="qb-btn qb-btn-gray" onclick="cuReject('+u.id+')">Discard</button></div>';
+  if(u.status==='no_change')h+='<div class="qb-check ok">✓ <strong>Nothing needs to change</strong> — the card already says this.</div>';
+  if(u.status==='ready'){
+    h+='<div class="qb-check warn">👀 <strong>Check the changes below.</strong> The AI can make mistakes — make sure nothing important was removed or changed by accident. Nothing changes on the site until you approve.</div>';
+    if(shown.length>1)h+='<div class="qb-check" style="background:#f0f9ff;color:#0c4a6e;margin-top:6px">The new information belongs in <strong>'+shown.length+' cards</strong>. They are all below and are published together with one click'+(ready.length>1?' — untick a card to leave it out':'')+'.</div>';
+  }
+  shown.forEach(function(p){h+=cuRenderPart(p,shown.length>1,u.status==='ready'&&p.status==='ready'&&ready.length>1);});
+  h+=cuSentInfo(u);
+  if(u.status==='ready'){
+    h+='<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;flex-wrap:wrap">'+
+      '<button class="qb-btn qb-btn-gray" onclick="cuReject('+u.id+')">✗ Discard</button>'+
+      '<button class="qb-btn qb-btn-green" id="cu-apply" onclick="cuApply('+u.id+')">✓ Approve &amp; publish</button></div>';
   }
   return h;
 }
 let cuLastShown=null;
-function cuPreview(id,which){
-  const u=cuLastShown;if(!u||Number(u.id)!==Number(id))return;
-  const box=document.getElementById('cu-prev');
+function cuPreview(partId,which){
+  const p=cuLastShown&&(cuLastShown.parts||[]).find(function(x){return Number(x.id)===Number(partId);});
+  const box=document.getElementById('cu-prev-'+partId);
+  if(!p||!box)return;
   if(box.dataset.which===which){box.innerHTML='';box.dataset.which='';return;}
   box.dataset.which=which;
-  box.innerHTML='<div class="cu-preview"><div class="qb-sub" style="margin-bottom:6px">'+(which==='new'?'New':'Old')+' version — as staff will see it</div>'+(which==='new'?u.new_html:u.old_html)+'</div>';
+  box.innerHTML='<div class="cu-preview"><div class="qb-sub" style="margin-bottom:6px">'+(which==='new'?'New':'Old')+' version — as staff will see it</div>'+(which==='new'?p.new_html:p.old_html)+'</div>';
   box.querySelectorAll('.ah').forEach(function(a){if(!a.classList.contains('open'))tog(a);});
 }
 async function cuApply(id){
-  if(!await siteConfirm('Publish this update to the live manual? All staff will see the new version about 1–2 minutes from now.',{title:'Approve & publish',ok:'Approve & publish'}))return;
+  const boxes=Array.from(document.querySelectorAll('#cu-review .cu-include'));
+  const skip=boxes.filter(function(b){return !b.checked;}).map(function(b){return b.dataset.id;});
+  if(boxes.length&&skip.length===boxes.length){siteAlert('Tick at least one card to publish, or press Discard.');return;}
+  const n=boxes.length?boxes.length-skip.length:1;
+  if(!await siteConfirm('Publish '+(n>1?'these '+n+' cards':'this update')+' to the live manual? All staff will see the new version about 1–2 minutes from now.',{title:'Approve & publish',ok:'Approve & publish'}))return;
   const btn=document.getElementById('cu-apply');if(btn){btn.disabled=true;btn.textContent='Publishing…';}
   try{
-    await cuApi('POST','/api/content?action=apply&id='+id,{});
+    await cuApi('POST','/api/content?action=apply&id='+id,{skip:skip});
     await siteAlert('Published. The live site will show the new version in about 1–2 minutes — reload the page then to see it.',{title:'Done'});
   }catch(e){await siteAlert(e.message,{title:'Not published'});}
   cuLoad();cuOpen(id,true);
@@ -22713,8 +22737,8 @@ async function cuReject(id){
 }
 function cuRetry(id){
   cuApi('GET','/api/content?id='+id).then(function(r){
-    const x=r.update;
-    document.getElementById('cu-dept').value=x.panel;cuFillCards(x.card_index);
+    const x=r.update,cards=(x.parts||[]).filter(function(p){return p.card_title;});
+    document.getElementById('cu-dept').value=x.panel;cuFillCards(cards.length===1?cards[0].card_index:null);
     document.getElementById('cu-info').value=x.info;cuFiles=[];cuRenderFiles();cuCheck();
     document.getElementById('cu-form').scrollIntoView({behavior:'smooth',block:'start'});
     cuMsg('The information is back in the form. Check it, then press “Send to AI” again.');

@@ -4,12 +4,13 @@
 //
 // Admins only:
 //   GET  /api/content?action=sections          { mode, sections: [{ panel, title, cards: [{ index, title, chars }] }] }
-//   GET  /api/content                          { updates }  recent updates (no HTML)
-//   GET  /api/content?id=5                     { update }   with old_html, new_html, info, changes
+//   GET  /api/content                          { updates }  recent requests (no HTML); a request whose new
+//                                              information went into several cards is ONE entry
+//   GET  /api/content?id=5                     { update }   the request, with parts: one per card (old_html, new_html, changes…)
 //   POST /api/content  { panel, card_index?, info, file_name?, phi_confirmed? }  → 201 { update }  (queues the AI)
 //        without card_index the AI first reads the whole department and picks the card(s) to change (or none)
-//   POST /api/content?action=apply&id=5        publish an update that is ready → { update, commit_url }
-//   POST /api/content?action=reject&id=5       discard it (also stops the AI if it is still working)
+//   POST /api/content?action=apply&id=5  { skip?: [part ids] }  publish the request's ready cards in one commit
+//   POST /api/content?action=reject&id=5       discard the whole request (also stops the AI if it is still working)
 
 import {
   pool, getAuth, audit, findPhi, parseBody, parseId, cleanText, cleanLine, withErrors,
@@ -33,6 +34,48 @@ async function getUpdate(id, full) {
     `SELECT ${LIST_COLUMNS}${full ? ', c.old_html, c.new_html, c.info, c.changes, c.old_hash' : ''} FROM ${FROM} WHERE c.id = $1`, [id]
   );
   return rows[0] || null;
+}
+
+// A request = its first row plus the rows the AI added for more cards (group_id = the first row's id).
+async function getParts(headId, full) {
+  const { rows } = await pool.query(
+    `SELECT ${LIST_COLUMNS}${full ? ', c.old_html, c.new_html, c.changes, c.old_hash' : ''} FROM ${FROM}
+      WHERE c.id = $1 OR c.group_id = $1 ORDER BY c.card_index NULLS FIRST, c.id`, [headId]
+  );
+  return rows;
+}
+
+/** The request's overall state from its cards. */
+function requestStatus(parts) {
+  const has = (s) => parts.some((p) => p.status === s);
+  if (has('pending')) return 'pending';
+  if (has('ready')) return 'ready';
+  if (has('applied')) return 'applied';
+  if (parts.every((p) => p.status === 'no_change')) return 'no_change';
+  if (has('failed') && !has('rejected')) return 'failed';
+  return 'rejected';
+}
+
+function summarize(head, parts) {
+  const cards = parts.filter((p) => p.card_title);
+  return {
+    ...head,
+    status: requestStatus(parts),
+    card_title: cards.map((p) => p.card_title).join(' + '),
+    card_count: cards.length,
+    decided_at: parts.map((p) => p.decided_at).filter(Boolean).sort().pop() || null,
+    decided_by_name: parts.find((p) => p.decided_by_name)?.decided_by_name || null,
+  };
+}
+
+/** A clear message when GitHub refuses (wrong token permissions, expired token…), else null. */
+function githubProblem(err) {
+  if (!/^GitHub /.test(err?.message || '')) return null;
+  if (err.status === 401) return 'GitHub did not accept the access key (GITHUB_TOKEN): it is wrong or has expired. Make a new token and put it in Vercel.';
+  if (err.status === 403 || err.status === 404) {
+    return 'GitHub did not allow the change: the access key (GITHUB_TOKEN) may only read the manual. In GitHub, edit the token and set “Contents” to “Read and write”.';
+  }
+  return 'GitHub could not be reached or refused the change. Try again in a minute.';
 }
 
 function noSource(res) {
@@ -106,29 +149,49 @@ async function create(req, res, user) {
   return res.status(201).json({ update: await getUpdate(id, false) });
 }
 
-async function apply(res, user, id) {
-  const u = await getUpdate(id, true);
-  if (!u) return res.status(404).json({ error: 'Update not found.' });
-  if (u.status !== 'ready') return res.status(409).json({ error: `This update is ${u.status}; it cannot be published.` });
-  const problems = checkSection(u.old_html, u.new_html);
-  if (problems.length) return res.status(422).json({ error: problems[0] });
+async function apply(req, res, user, id) {
+  const first = await getUpdate(id, false);
+  if (!first) return res.status(404).json({ error: 'Update not found.' });
+  const headId = first.group_id || first.id;
+  const parts = await getParts(headId, true);
+  if (parts.some((p) => p.status === 'pending')) return res.status(409).json({ error: 'The AI is still working on this request.' });
+  const skip = new Set((parseBody(req)?.skip || []).map(String));
+  const ready = parts.filter((p) => p.status === 'ready');
+  const chosen = ready.filter((p) => !skip.has(String(p.id)));
+  if (!ready.length) return res.status(409).json({ error: 'Nothing in this request is waiting to be published.' });
+  if (!chosen.length) return res.status(400).json({ error: 'Choose at least one card to publish, or discard the request.' });
+  for (const p of chosen) {
+    const problems = checkSection(p.old_html, p.new_html);
+    if (problems.length) return res.status(422).json({ error: `${p.card_title}: ${problems[0]}` });
+  }
   if (!sourceMode()) return noSource(res);
 
   const who = user ? user.full_name : 'an admin';
-  const changes = u.changes ? '\n\n' + u.changes.split('\n').map((l) => '- ' + l).join('\n') : '';
-  const message = `Content update: ${u.department} → ${u.card_title}${changes}\n\nRequested in the manual's Content Updates page; approved by ${who}.`;
+  const lines = chosen.map((p) => {
+    const ch = p.changes ? p.changes.split('\n').map((l) => '  - ' + l).join('\n') : '';
+    return `- ${p.card_title}${ch ? '\n' + ch : ''}`;
+  }).join('\n');
+  const title = chosen.length === 1 ? chosen[0].card_title : `${chosen.length} cards`;
+  const message = `Content update: ${first.department} → ${title}\n\n${lines}\n\nRequested in the manual's Content Updates page; approved by ${who}.`;
   let saved;
   for (let attempt = 1; ; attempt++) {
     const { html, base } = await readSource();
-    const card = findSection(html, u.panel, u.card_index);
-    if (!card || sha(card.html) !== u.old_hash) {
-      await pool.query(
-        `UPDATE content_updates SET status = 'failed', error = $2, updated_at = now() WHERE id = $1 AND status = 'ready'`,
-        [id, 'The card was changed by someone else after this update was made. Send the new information again.']
-      );
-      return res.status(409).json({ error: 'This card was changed after the AI made this update, so it was not published. Send the new information again.' });
+    const spots = [];
+    for (const p of chosen) {
+      const card = findSection(html, p.panel, p.card_index);
+      if (!card || sha(card.html) !== p.old_hash) {
+        await pool.query(
+          `UPDATE content_updates SET status = 'failed', error = $2, updated_at = now() WHERE id = $1 AND status = 'ready'`,
+          [p.id, 'The card was changed by someone else after this update was made. Send the new information again.']
+        );
+        return res.status(409).json({ error: `“${p.card_title}” was changed after the AI made this update, so nothing was published. Send the new information again.` });
+      }
+      spots.push({ card, html: p.new_html });
     }
-    const next = html.slice(0, card.start) + u.new_html + html.slice(card.end);
+    // replace from the end of the file backwards, so earlier positions stay valid
+    spots.sort((x, y) => y.card.start - x.card.start);
+    let next = html;
+    for (const sp of spots) next = next.slice(0, sp.card.start) + sp.html + next.slice(sp.card.end);
     try {
       saved = await writeSource(next, base, message);
       break;
@@ -137,30 +200,50 @@ async function apply(res, user, id) {
       throw err;
     }
   }
-  const { rows } = await pool.query(
+  await pool.query(
     `UPDATE content_updates SET status = 'applied', commit_sha = $2, decided_by = $3, decided_at = now(), updated_at = now()
-      WHERE id = $1 RETURNING id`, [id, saved.commit, user?.id ?? null]
+      WHERE id = ANY($1::bigint[])`, [chosen.map((p) => p.id), saved.commit, user?.id ?? null]
   );
-  await audit(user, 'content.apply', `${u.department} → ${u.card_title}`);
-  return res.status(200).json({ update: rows.length ? await getUpdate(id, false) : null, commit_url: saved.url });
+  const left = ready.filter((p) => skip.has(String(p.id)));
+  if (left.length) {
+    await pool.query(
+      `UPDATE content_updates SET status = 'rejected', decided_by = $2, decided_at = now(), updated_at = now()
+        WHERE id = ANY($1::bigint[])`, [left.map((p) => p.id), user?.id ?? null]
+    );
+  }
+  await audit(user, 'content.apply', `${first.department} → ${chosen.map((p) => p.card_title).join(' + ')}`);
+  return res.status(200).json({ commit_url: saved.url, published: chosen.length });
 }
 
 async function reject(res, user, id) {
+  const first = await getUpdate(id, false);
+  if (!first) return res.status(404).json({ error: 'Update not found.' });
+  const headId = first.group_id || first.id;
   const { rows } = await pool.query(
     `UPDATE content_updates SET status = 'rejected', decided_by = $2, decided_at = now(), updated_at = now()
-      WHERE id = $1 AND status IN ('pending', 'ready', 'failed', 'no_change') RETURNING department, card_title`, [id, user?.id ?? null]
+      WHERE (id = $1 OR group_id = $1) AND status IN ('pending', 'ready', 'failed', 'no_change') RETURNING id, card_title`,
+    [headId, user?.id ?? null]
   );
   if (!rows.length) return res.status(409).json({ error: 'This update has already been published or discarded.' });
   await pool.query(
     `UPDATE ai_jobs SET status = 'cancelled', finished_at = now(), updated_at = now()
-      WHERE update_id = $1 AND status IN ('queued', 'working')`, [id]
+      WHERE update_id = ANY($1::bigint[]) AND status IN ('queued', 'working')`, [rows.map((r) => r.id)]
   );
-  await audit(user, 'content.reject', `${rows[0].department} → ${rows[0].card_title || '(no card chosen)'}`);
-  return res.status(200).json({ update: await getUpdate(id, false) });
+  await audit(user, 'content.reject', `${first.department} → ${rows.map((r) => r.card_title).filter(Boolean).join(' + ') || '(no card chosen)'}`);
+  return res.status(200).json({ ok: true });
 }
 
 export default function handler(req, res) {
-  return withErrors(req, res, async () => {
+  return withErrors(req, res, () => route(req, res).catch((err) => {
+    const msg = githubProblem(err);
+    if (!msg) throw err;
+    console.error(req.method, req.url, err.message);
+    return res.status(502).json({ error: msg });
+  }));
+}
+
+async function route(req, res) {
+  {
     const { role, user } = await getAuth(req);
     if (!role || role === 'pending') return res.status(401).json({ error: 'Please sign in.' });
     if (role !== 'admin') return res.status(403).json({ error: 'Admins only.' });
@@ -176,15 +259,22 @@ export default function handler(req, res) {
         return res.status(200).json({ mode, sections: listSections(html) });
       }
       if (id) {
-        const u = await getUpdate(id, true);
-        if (!u) return res.status(404).json({ error: 'Update not found.' });
-        delete u.old_hash;
-        if (u.status === 'pending') {
+        const first = await getUpdate(id, false);
+        if (!first) return res.status(404).json({ error: 'Update not found.' });
+        const headId = first.group_id || first.id;
+        const parts = await getParts(headId, true);
+        const head = parts.find((p) => String(p.id) === String(headId)) || first;
+        const info = await pool.query('SELECT info FROM content_updates WHERE id = $1', [headId]);
+        parts.forEach((p) => { delete p.old_hash; });
+        const u = { ...summarize(head, parts), info: info.rows[0]?.info || '', parts };
+        const waiting = parts.find((p) => p.status === 'pending');
+        if (waiting) {
           // a waiting admin keeps the queue visible to the worker; also report where the job stands
           const j = await pool.query(
-            `SELECT status, attempts, error FROM ai_jobs WHERE update_id = $1 ORDER BY id DESC LIMIT 1`, [id]
+            `SELECT status, attempts, error FROM ai_jobs WHERE update_id = $1 ORDER BY id DESC LIMIT 1`, [waiting.id]
           );
           u.job = j.rows[0] || null;
+          u.finding = waiting.card_index === null;
           if (u.job?.status === 'queued') await clearIdle();
         }
         return res.status(200).json({ update: u });
@@ -192,20 +282,34 @@ export default function handler(req, res) {
       const { rows } = await pool.query(
         `SELECT ${LIST_COLUMNS} FROM ${FROM}
           WHERE c.status IN ('pending', 'ready') OR c.updated_at > now() - interval '60 days'
-          ORDER BY c.id DESC LIMIT 60`
+          ORDER BY c.id DESC LIMIT 200`
       );
-      return res.status(200).json({ updates: rows });
+      // one entry per request
+      const groups = new Map();
+      for (const r of rows) {
+        const key = String(r.group_id || r.id);
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(r);
+      }
+      const updates = [];
+      for (const [key, parts] of groups) {
+        const head = parts.find((p) => String(p.id) === key) || parts[parts.length - 1];
+        parts.sort((a, b) => (a.card_index ?? -1) - (b.card_index ?? -1));
+        updates.push(summarize(head, parts));
+      }
+      updates.sort((a, b) => Number(b.id) - Number(a.id));
+      return res.status(200).json({ updates: updates.slice(0, 60) });
     }
 
     if (req.method === 'POST') {
       if (!action) return create(req, res, user);
       if (!id) return res.status(400).json({ error: 'id is required.' });
-      if (action === 'apply') return apply(res, user, id);
+      if (action === 'apply') return apply(req, res, user, id);
       if (action === 'reject') return reject(res, user, id);
       return res.status(400).json({ error: 'Unknown action.' });
     }
 
     res.setHeader('Allow', 'GET, POST');
     return res.status(405).json({ error: 'Method not allowed.' });
-  });
+  }
 }
