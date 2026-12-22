@@ -163,7 +163,11 @@ export function ensureSchema() {
       ALTER TABLE content_updates ALTER COLUMN card_index DROP NOT NULL;
       ALTER TABLE content_updates ADD COLUMN IF NOT EXISTS scan TEXT NOT NULL DEFAULT '';
       ALTER TABLE content_updates ADD COLUMN IF NOT EXISTS note TEXT NOT NULL DEFAULT '';
-      ALTER TABLE content_updates ADD COLUMN IF NOT EXISTS group_id BIGINT;`).catch((err) => { schemaReady = null; throw err; });
+      ALTER TABLE content_updates ADD COLUMN IF NOT EXISTS group_id BIGINT;
+      -- a NEW card (job kind 'newcard'): old_html stays empty; card_index = the card it goes after (empty = at the
+      -- end of the department) and old_hash that card's hash; example_html = a card of the department to copy the style of
+      ALTER TABLE content_updates ADD COLUMN IF NOT EXISTS new_card BOOLEAN NOT NULL DEFAULT false;
+      ALTER TABLE content_updates ADD COLUMN IF NOT EXISTS example_html TEXT NOT NULL DEFAULT '';`).catch((err) => { schemaReady = null; throw err; });
   }
   return schemaReady;
 }
