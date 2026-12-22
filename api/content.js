@@ -14,6 +14,8 @@
 //        new department: page, sidebar button and overview tile
 //   POST /api/content?action=apply&id=5  { skip?: [part ids] }  publish the request's ready cards in one commit
 //   POST /api/content?action=reject&id=5       discard the whole request (also stops the AI if it is still working)
+//   POST /api/content?action=unpublish&id=5    take a published request off the site again (one commit) and put it
+//                                              back to "ready to review"; refused if what it added was changed since
 
 import {
   pool, getAuth, audit, findPhi, parseBody, parseId, cleanText, cleanLine, withErrors,
@@ -312,6 +314,80 @@ async function apply(req, res, user, id) {
   return res.status(200).json({ commit_url: saved.url, published: chosen.length });
 }
 
+/** Where a published part is in the file now, and what puts the file back: [{ start, end, html }] or { error }. */
+function undoSpots(html, p) {
+  // where `text` is, exactly once; also finds it if the file uses Windows line ends (a local copy)
+  const win = html.includes('\r\n');
+  const once = (text) => {
+    for (const t of win ? [text, text.replace(/\r?\n/g, '\r\n')] : [text]) {
+      const i = html.indexOf(t);
+      if (i >= 0 && html.indexOf(t, i + 1) < 0) return { i, len: t.length, crlf: t !== text };
+    }
+    return null;
+  };
+  const changed = { error: `“${p.card_title}” was changed on the site after it was published, so it cannot be taken back automatically. Make the change with a new update instead.` };
+  if (p.new_dept) {
+    let meta;
+    try { meta = JSON.parse(p.dept_meta); } catch { return changed; }
+    const added = newDeptEdits(html, meta, p.new_html, p.panel);
+    if (added.error || !p.panel) return changed;
+    const spots = [];
+    for (const a of added) {
+      const at = once(a.html);
+      if (!at) return changed;
+      spots.push({ start: at.i, end: at.i + at.len, html: '' });
+    }
+    return spots;
+  }
+  if (p.new_card) {
+    const text = newCardText(p.card_title, p.new_html);
+    const at = once(text);
+    return at ? [{ start: at.i, end: at.i + at.len, html: '' }] : changed;
+  }
+  const at = once(p.new_html);
+  if (!at) return changed;
+  return [{ start: at.i, end: at.i + at.len, html: at.crlf ? p.old_html.replace(/\r?\n/g, '\r\n') : p.old_html }];
+}
+
+// Unpublish: everything the request put on the site comes off again, and the request is back in review.
+async function unpublish(res, user, id) {
+  const first = await getUpdate(id, false);
+  if (!first) return res.status(404).json({ error: 'Update not found.' });
+  const headId = first.group_id || first.id;
+  const done = (await getParts(headId, true)).filter((p) => p.status === 'applied');
+  if (!done.length) return res.status(409).json({ error: 'Only a published update can be taken off the site.' });
+  if (!sourceMode()) return noSource(res);
+  const what = done.map((p) => (p.new_dept ? 'new department ' : p.new_card ? 'new card ' : '') + p.card_title).join(' + ');
+  const message = `Content update taken back: ${first.department} → ${what}\n\nTaken off the live manual by ${user ? user.full_name : 'an admin'} in the Content Updates page; it is back there for review.`;
+  let saved;
+  for (let attempt = 1; ; attempt++) {
+    const { html, base } = await readSource();
+    const spots = [];
+    for (const p of done) {
+      const r = undoSpots(html, p);
+      if (r.error) return res.status(409).json({ error: r.error });
+      spots.push(...r);
+    }
+    spots.sort((x, y) => y.start - x.start);
+    let next = html;
+    for (const sp of spots) next = next.slice(0, sp.start) + sp.html + next.slice(sp.end);
+    try {
+      saved = await writeSource(next, base, message);
+      break;
+    } catch (err) {
+      if (err.conflict && attempt < 3) continue;
+      throw err;
+    }
+  }
+  await pool.query(
+    `UPDATE content_updates SET status = 'ready', commit_sha = '', error = '', decided_by = NULL, decided_at = NULL,
+            panel = CASE WHEN new_dept THEN '' ELSE panel END, updated_at = now()
+      WHERE id = ANY($1::bigint[])`, [done.map((p) => p.id)]
+  );
+  await audit(user, 'content.unpublish', `${first.department} → ${what}`);
+  return res.status(200).json({ commit_url: saved.url, unpublished: done.length });
+}
+
 async function reject(res, user, id) {
   const first = await getUpdate(id, false);
   if (!first) return res.status(404).json({ error: 'Update not found.' });
@@ -408,6 +484,7 @@ async function route(req, res) {
       if (!id) return res.status(400).json({ error: 'id is required.' });
       if (action === 'apply') return apply(req, res, user, id);
       if (action === 'reject') return reject(res, user, id);
+      if (action === 'unpublish') return unpublish(res, user, id);
       return res.status(400).json({ error: 'Unknown action.' });
     }
 

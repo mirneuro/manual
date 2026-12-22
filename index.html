@@ -22920,7 +22920,9 @@ function cuRenderUpdate(u){
   }
   const shown=parts.filter(function(p){return p.card_title;});
   const ready=shown.filter(function(p){return p.status==='ready';});
-  if(u.status==='applied')h+='<div class="qb-check ok">✓ Published '+cuWhen(u.decided_at)+(u.decided_by_name?' by '+qbEsc(u.decided_by_name):'')+'. The live site shows it about 1–2 minutes after publishing.</div>';
+  if(u.status==='applied')h+='<div class="qb-check ok">✓ Published '+cuWhen(u.decided_at)+(u.decided_by_name?' by '+qbEsc(u.decided_by_name):'')+'. The live site shows it about 1–2 minutes after publishing.</div>'+
+    '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px"><span class="qb-sub">Changed your mind? Take it off the site — it comes back here for review.</span>'+
+    '<button class="qb-btn qb-btn-gray" id="cu-unpub" onclick="cuUnpublish('+u.id+')">↩ Unpublish</button></div>';
   if(u.status==='rejected')h+='<div class="qb-check" style="background:#f1f5f9">Discarded'+(u.decided_by_name?' by '+qbEsc(u.decided_by_name):'')+' — nothing on the site was changed.</div>';
   if(u.status==='failed')h+='<div class="qb-check bad">✗ The AI could not finish this update.</div>'+
     '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="qb-btn" onclick="cuRetry('+u.id+')">↺ Put the information back in the form</button>'+
@@ -22961,6 +22963,17 @@ async function cuApply(id){
     if(done.panel){await siteAlert('Published. The new department appears in the sidebar and on the Overview page in about 1–2 minutes — reload the page then to see it.',{title:'Done'});cuLoad();cuOpen(id,true);return;}
     await siteAlert('Published. The live site will show the new version in about 1–2 minutes — reload the page then to see it.',{title:'Done'});
   }catch(e){await siteAlert(e.message,{title:'Not published'});}
+  cuLoad();cuOpen(id,true);
+}
+async function cuUnpublish(id){
+  const u=cuLastShown||{},nd=(u.parts||[]).some(function(p){return p.new_dept;});
+  const what=nd?'The new department (its page, sidebar button and overview tile) is removed':(u.parts||[]).some(function(p){return p.new_card&&p.status==='applied';})&&!(u.parts||[]).some(function(p){return !p.new_card&&p.status==='applied';})?'The new card is removed':'The card(s) go back to how they were before this update';
+  if(!await siteConfirm('Take this update off the live manual? '+what+' — staff see that in about 1–2 minutes. The update comes back here as “Ready to review”, so you can publish it again later or discard it.',{title:'Unpublish',ok:'↩ Unpublish',cancel:'Keep it published',danger:true}))return;
+  const btn=document.getElementById('cu-unpub');if(btn){btn.disabled=true;btn.textContent='Unpublishing…';}
+  try{
+    await cuApi('POST','/api/content?action=unpublish&id='+id,{});
+    await siteAlert('Taken off the site. The live manual shows that in about 1–2 minutes. The update is back in review below.',{title:'Unpublished'});
+  }catch(e){await siteAlert(e.message,{title:'Not unpublished'});}
   cuLoad();cuOpen(id,true);
 }
 async function cuReject(id){
