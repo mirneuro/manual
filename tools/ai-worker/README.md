@@ -8,7 +8,7 @@ as a **Draft** quiz. The worker only makes outgoing requests. Ollama stays priva
 domain or open port is needed.
 
 The same worker also runs **📝 Content Updates** (Admin → Content Updates): an admin gives new information for
-one card of the manual, the model merges it into the card (or writes a new card), and the admin reviews and approves the result in the
+one card of the manual, the model merges it into the card (or writes a new card, or a whole new department), and the admin reviews and approves the result in the
 manual. Nothing extra has to be set up on the Mac for this. Approved updates are committed to GitHub by the
 manual itself (Vercel settings `GITHUB_TOKEN`, and optionally `CONTENT_AUTHOR_NAME`, `CONTENT_AUTHOR_EMAIL`,
 `CONTENT_COMMIT_TRAILER`).

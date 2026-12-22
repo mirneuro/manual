@@ -1,5 +1,5 @@
 // AI work through a job queue: quiz generation (kind 'quiz') and content updates of the manual (kind 'content'
-// rewrites one card; kind 'newcard' writes a new card; kind 'route' first picks the cards when the admin did not
+// rewrites one card; kind 'newcard' writes a new card; kind 'newdept' writes a new department; kind 'route' first picks the cards when the admin did not
 // choose one, and may propose new cards; see api/content.js —
 // the result waits for an admin's approval there).
 //
@@ -33,7 +33,8 @@ import {
 import { isMarkedIdle, markIdle, clearIdle } from './_queue.js';
 import {
   buildContentMessages, parseContentReply, checkSection, buildRouteMessages, parseRouteReply, sameText,
-  buildNewCardMessages, checkNewCard, cardTitle, exampleCard, readSource, findSection, sha, MAX_CARD_CHARS,
+  buildNewCardMessages, checkNewCard, cardTitle, exampleCard, setCardTitle,
+  buildNewDeptMessages, parseDeptReply, cleanDeptMeta, deptPage, checkNewDept, readSource, findSection, sha, MAX_CARD_CHARS,
 } from './_content.js';
 
 const MIN_COUNT = 3;
@@ -150,8 +151,20 @@ async function claim(res) {
       },
     });
   }
+  if (job.kind === 'newdept') {
+    const u = await pool.query('SELECT department, title_fixed, scan, example_html, info FROM content_updates WHERE id = $1', [job.update_id]);
+    if (!u.rows.length) { await pool.query(`UPDATE ai_jobs SET status = 'cancelled', finished_at = now() WHERE id = $1`, [job.id]); return res.status(200).json({ job: null }); }
+    return res.status(200).json({
+      job: {
+        id: job.id,
+        material_title: 'Content update: new department',
+        truncated: false,
+        request: { model: cfg.model, reasoning_effort: cfg.effort, messages: buildNewDeptMessages(u.rows[0]), temperature: 0.2 },
+      },
+    });
+  }
   if (job.kind === 'newcard') {
-    const u = await pool.query('SELECT department, card_title, note, scan, example_html, info FROM content_updates WHERE id = $1', [job.update_id]);
+    const u = await pool.query('SELECT department, card_title, title_fixed, note, scan, example_html, info FROM content_updates WHERE id = $1', [job.update_id]);
     if (!u.rows.length) { await pool.query(`UPDATE ai_jobs SET status = 'cancelled', finished_at = now() WHERE id = $1`, [job.id]); return res.status(200).json({ job: null }); }
     const upd = u.rows[0];
     return res.status(200).json({
@@ -195,6 +208,7 @@ async function complete(req, res, id) {
   if (k.rows[0]?.kind === 'content') return completeContent(res, id, k.rows[0].update_id, body.reply);
   if (k.rows[0]?.kind === 'route') return completeRoute(res, id, k.rows[0].update_id, body.reply);
   if (k.rows[0]?.kind === 'newcard') return completeNewCard(res, id, k.rows[0].update_id, body.reply);
+  if (k.rows[0]?.kind === 'newdept') return completeNewDept(res, id, k.rows[0].update_id, body.reply);
   const { rows } = await pool.query(
     `SELECT j.id, j.status, j.count, m.id AS material_id, m.title, m.department, length(m.content) AS chars
        FROM ai_jobs j JOIN training_materials m ON m.id = j.material_id WHERE j.id = $1`, [id]
@@ -290,6 +304,9 @@ async function completeNewCard(res, id, updateId, reply) {
     console.error('AI new-card reply without a card:', reply.slice(0, 500));
     return fail(res, id, 'The AI did not return the new card.');
   }
+  const u = await pool.query('SELECT card_title, title_fixed FROM content_updates WHERE id = $1', [updateId]);
+  if (!u.rows.length) return res.status(404).json({ error: 'Content update not found.' });
+  if (u.rows[0].title_fixed) parsed.html = setCardTitle(parsed.html, u.rows[0].card_title); // the admin's own name
   const problems = checkNewCard(parsed.html);
   if (problems.length) return fail(res, id, problems[0]);
   const client = await pool.connect();
@@ -303,6 +320,41 @@ async function completeNewCard(res, id, updateId, reply) {
       `UPDATE content_updates SET status = 'ready', new_html = $2, changes = $3, card_title = $4, error = '', updated_at = now()
         WHERE id = $1 AND status = 'pending'`,
       [updateId, parsed.html, parsed.changes, cleanLine(cardTitle(parsed.html), 300)]
+    );
+    await client.query('COMMIT');
+    return res.status(200).json({ status: 'ready', update_id: updateId });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+async function completeNewDept(res, id, updateId, reply) {
+  const u = await pool.query('SELECT department, title_fixed FROM content_updates WHERE id = $1', [updateId]);
+  if (!u.rows.length) return res.status(404).json({ error: 'Content update not found.' });
+  const parsed = parseDeptReply(reply);
+  if (!parsed || !parsed.cards.length) {
+    console.error('AI new-department reply not understood:', reply.slice(0, 500));
+    return fail(res, id, 'The AI did not return the new department in the expected form.');
+  }
+  const meta = cleanDeptMeta(parsed.meta, u.rows[0].title_fixed ? u.rows[0].department : '');
+  const page = deptPage(meta, parsed.cards);
+  const problems = checkNewDept(page, meta);
+  if (problems.length) return fail(res, id, problems[0]);
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const job = await client.query(
+      `UPDATE ai_jobs SET status = 'done', finished_at = now(), updated_at = now() WHERE id = $1 AND status = 'working'`, [id]
+    );
+    if (!job.rowCount) { await client.query('ROLLBACK'); return res.status(409).json({ error: 'Job was cancelled.' }); }
+    await client.query(
+      `UPDATE content_updates SET status = 'ready', new_html = $2, changes = $3, department = $4, card_title = $4, dept_meta = $5,
+              error = '', updated_at = now()
+        WHERE id = $1 AND status = 'pending'`,
+      [updateId, page, parsed.changes, meta.name, JSON.stringify(meta)]
     );
     await client.query('COMMIT');
     return res.status(200).json({ status: 'ready', update_id: updateId });

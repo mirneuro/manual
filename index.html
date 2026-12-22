@@ -19789,7 +19789,7 @@ document.addEventListener('DOMContentLoaded',function(){
 <div id="panel-contentupd" class="tab-panel">
   <div class="dept-hdr">
     <h2>📝 Content Updates — Admin</h2>
-    <p>Give new information for a department — type it, upload a file, or both. Choose a card if you know where it belongs, choose <strong>➕ New card</strong> to have the AI write a new card, or let the AI read the department and find the card(s) that need to change — it can also suggest a new card when the topic is not in the manual yet (or tell you that the manual already says it). The AI adds what is new and updates what changed, keeping everything else the same. You compare the old and new version, and nothing changes on the site until you approve it.</p>
+    <p>Give new information for a department — type it, upload a file, or both. Choose a card if you know where it belongs, choose <strong>➕ New card</strong> to have the AI write a new card, choose <strong>➕ New department</strong> to have the AI build a whole new department, or let the AI read the department and find the card(s) that need to change — it can also suggest a new card when the topic is not in the manual yet (or tell you that the manual already says it). The AI adds what is new and updates what changed, keeping everything else the same. You compare the old and new version, and nothing changes on the site until you approve it.</p>
     <div class="tags"><span class="tag">Admin Only</span><span class="tag">AI Assisted</span><span class="tag">Approve Before Publishing</span></div>
   </div>
 
@@ -19799,7 +19799,11 @@ document.addEventListener('DOMContentLoaded',function(){
     <div class="qb-card-title">1 · Choose the department</div>
     <div class="qb-grid">
       <label class="qb-field"><span>Department *</span><select id="cu-dept" onchange="cuFillCards()"><option value="">Loading…</option></select></label>
-      <label class="qb-field" style="grid-column:span 2"><span>Card (optional)</span><select id="cu-card" onchange="cuCheck()"></select></label>
+      <label class="qb-field" style="grid-column:span 2" id="cu-card-wrap"><span>Card (optional)</span><select id="cu-card" onchange="cuCheck()"></select></label>
+      <label class="qb-field" style="grid-column:span 2;display:none" id="cu-name-wrap"><span id="cu-name-lbl">Name (optional)</span><input id="cu-name" type="text" maxlength="80" autocomplete="off"></label>
+    </div>
+    <div id="cu-name-row" class="qb-grid" style="display:none;margin-top:12px">
+      <label class="qb-field" style="grid-column:1/-1"><span>New card name (optional) — leave empty and the AI names it</span><input id="cu-card-name" type="text" maxlength="120" autocomplete="off" placeholder="e.g. Holiday Claim Schedule"></label>
     </div>
     <div style="margin-top:8px"><button type="button" class="qb-link" id="cu-open" onclick="cuOpenCard()" style="display:none">👁 Open this card in the manual</button></div>
 
@@ -20276,7 +20280,8 @@ function buildIndex(){
   const TAB_LABELS={ov:'Overview',about:'About Us',fd:'Front Desk',ma:'Medical Assistants',sc:'Schedulers',ref:'Referrals & Records',labs:'Labs & Imaging',ops:'Operations & Compliance',qi:'Quality Improvement',inf:'Infusions',ck:'Daily Checklists',hipaa:'HIPAA & Privacy',billing:'Billing',pa:'Prior Authorization',cm:'Care Management',cog:'Cognitive Assessment',map:'Medication Assistance',rx:'Pharmacy Contacts',fml:'Formulary Tool',dir:'Phone Directory',portal:'Patient Portal',support:'Support Contacts',sbar:'SBAR',results:'Quiz Results',b12:'B-12 Administration',ndc:'NDC Documentation'};
   document.querySelectorAll('.tab-panel').forEach(function(panel){
     var tabId=panel.id.replace('panel-','');
-    var tabLabel=TAB_LABELS[tabId]||tabId;
+    var h2=panel.querySelector('.dept-hdr h2');
+    var tabLabel=TAB_LABELS[tabId]||(h2?h2.textContent.split(' — ')[0].trim():tabId);
     // Index each accordion block separately for context
     var blocks=panel.querySelectorAll('.acc, .ic, .sub, p, li, .tpl, .al, .exp, .tp, h3, h4, h5');
     if(!blocks.length) blocks=[panel];
@@ -22488,11 +22493,15 @@ function cuLoadSections(){
       document.getElementById('cu-send').disabled=true;
     }
     cuSections=r.sections||[];
-    d.innerHTML='<option value="">Choose a department…</option>'+cuSections.map(function(p){return '<option value="'+qbEsc(p.panel)+'">'+qbEsc(p.title)+'</option>';}).join('');
+    d.innerHTML='<option value="">Choose a department…</option><option value="__new__">➕ New department — the AI builds it</option>'+cuSections.map(function(p){return '<option value="'+qbEsc(p.panel)+'">'+qbEsc(p.title)+'</option>';}).join('');
     cuFillCards();
   }).catch(function(e){d.innerHTML='<option value="">Could not load the departments</option>';cuMsg(e.message,true);});
 }
 function cuFillCards(keep){
+  const isNew=document.getElementById('cu-dept').value==='__new__';
+  document.getElementById('cu-card-wrap').style.display=isNew?'none':'';
+  document.getElementById('cu-name-wrap').style.display=isNew?'':'none';
+  if(isNew){document.getElementById('cu-name-lbl').textContent='New department name (optional) — leave empty and the AI names it';document.getElementById('cu-name').placeholder='e.g. Durable Medical Equipment';}
   const p=(cuSections||[]).find(function(x){return x.panel===document.getElementById('cu-dept').value;});
   const c=document.getElementById('cu-card');
   c.innerHTML=p?'<option value="">✨ Let the AI find the right card(s)</option><option value="new">➕ New card — the AI writes a new card (added at the end of the department)</option>'+p.cards.map(function(k){
@@ -22521,8 +22530,9 @@ function cuRenderFiles(){
 function cuRemoveFile(i){cuFiles.splice(i,1);cuRenderFiles();cuCheck();}
 function cuCheck(){
   const info=cuInfo(),n=info.length;
-  const cv=document.getElementById('cu-card').value;
-  document.getElementById('cu-open').style.display=cv!==''&&cv!=='new'?'':'none';
+  const cv=document.getElementById('cu-card').value,newDept=document.getElementById('cu-dept').value==='__new__';
+  document.getElementById('cu-open').style.display=!newDept&&cv!==''&&cv!=='new'?'':'none';
+  document.getElementById('cu-name-row').style.display=!newDept&&cv==='new'?'':'none';
   document.getElementById('cu-count').textContent=n?'· '+n.toLocaleString()+' / '+CU_MAX_INFO.toLocaleString()+' characters in total':'';
   const out=[];
   if(n){
@@ -22577,7 +22587,8 @@ async function cuSend(){
   if(info.length>CU_MAX_INFO){cuMsg('Too long all together. Remove a file or send only the part that matters.',true);return;}
   const names=cuFiles.filter(function(f){return f.text;}).map(function(f){return f.name;}).join(', ');
   const body={panel:panel,info:info,file_name:names};
-  if(card==='new')body.new_card=true;
+  if(panel==='__new__'){delete body.panel;body.new_department=true;body.department_name=document.getElementById('cu-name').value.trim();}
+  else if(card==='new'){body.new_card=true;body.card_title=document.getElementById('cu-card-name').value.trim();}
   else if(card!=='')body.card_index=Number(card);
   if(qbFindPhi(info).length){
     if(!await siteConfirm('This text may contain patient information. Patient details must never go into the manual. Send it anyway?',{title:'Possible patient information',ok:'Send anyway',danger:true}))return;
@@ -22593,7 +22604,7 @@ async function cuSend(){
       if(!await siteConfirm(e.message+' Send it anyway?',{title:'Possible patient information',ok:'Send anyway',danger:true}))throw new Error('Not sent.');
       body.phi_confirmed=true;r=await cuApi('POST','/api/content',body);
     }
-    document.getElementById('cu-info').value='';cuFiles=[];cuRenderFiles();cuCheck();
+    document.getElementById('cu-info').value='';document.getElementById('cu-name').value='';document.getElementById('cu-card-name').value='';cuFiles=[];cuRenderFiles();cuCheck();
     cuMsg('✓ Sent. The AI is working on it — the result appears below.');
     cuLoad();
     cuOpen(r.update.id);
@@ -22608,7 +22619,7 @@ function cuLoad(){
     document.getElementById('cu-tbody').innerHTML=cuUpdates.map(function(u){
       const label=u.status==='ready'?'Review →':'View';
       const title=u.card_title||(u.status==='pending'?'AI is finding the card(s)…':u.status==='no_change'?'Already in the manual — nothing to change':'(no card chosen)');
-      return '<tr'+(Number(u.id)===cuOpenId?' style="background:#f0f9ff"':'')+'><td><strong>'+qbEsc(title)+'</strong><div class="qb-sub">'+qbEsc(u.department)+(u.card_count>1?' · '+u.card_count+' cards':'')+'</div></td>'+
+      return '<tr'+(Number(u.id)===cuOpenId?' style="background:#f0f9ff"':'')+'><td><strong>'+qbEsc(title)+'</strong><div class="qb-sub">'+qbEsc(u.new_dept?'New department':u.department)+(u.card_count>1?' · '+u.card_count+' cards':'')+'</div></td>'+
         '<td>'+qbEsc(u.requested_by_name||'Admin')+'<div class="qb-sub">'+cuWhen(u.created_at)+'</div></td>'+
         '<td><span class="cu-st cu-st-'+qbEsc(u.status)+'">'+qbEsc(CU_STATUS[u.status]||u.status)+'</span></td>'+
         '<td class="qb-actions"><button class="qb-link" onclick="cuOpen('+u.id+')">'+label+'</button></td></tr>';
@@ -22635,6 +22646,7 @@ function cuOpen(id,quiet){
   }).catch(function(e){if(!quiet)box.innerHTML='<div class="qb-check bad">'+qbEsc(e.message)+'</div>';});
 }
 function cuWriting(u){
+  if((u.parts||[]).some(function(p){return p.new_dept;}))return 'The AI is building the new department…';
   const ps=u.parts||[],n=ps.filter(function(p){return p.new_card;}).length,o=ps.length-n;
   if(!n)return 'The AI is updating '+(o>1?'the cards':'the card')+'…';
   if(!o)return 'The AI is writing the new card'+(n>1?'s':'')+'…';
@@ -22661,10 +22673,27 @@ function cuRenderPart(p,several,canChoose){
   }
   if(p.new_card)h+='<div class="qb-check" style="background:#ecfdf5;color:#065f46;margin-top:8px">🆕 <strong>New card</strong> — it will be added '+qbEsc(cuWhere(p))+'.</div>';
   if(p.note)h+='<div class="qb-check" style="background:#f0f9ff;color:#0c4a6e;margin-top:8px">🎯 <strong>'+(p.new_card?'Why a new card':'Why this card')+':</strong> '+qbEsc(p.note)+'</div>';
-  if(p.status==='failed'){h+='<div class="qb-check bad" style="margin-top:8px">✗ '+qbEsc(p.error||(p.new_card?'The AI could not write this card.':'The AI could not update this card.'))+'</div></div>';return h;}
+  if(p.status==='failed'){h+='<div class="qb-check bad" style="margin-top:8px">✗ '+qbEsc(p.error||(p.new_dept?'The AI could not build the department.':p.new_card?'The AI could not write this card.':'The AI could not update this card.'))+'</div></div>';return h;}
   if(p.status==='pending'){h+='<div class="qb-sub" style="margin-top:8px">⏳ The AI is still working on this card…</div></div>';return h;}
   if(p.status==='no_change'||!p.new_html){h+='<div class="qb-check ok" style="margin-top:8px">✓ This card already says this — no change needed.</div></div>';return h;}
   const lines=(p.changes||'').split('\n').filter(Boolean);
+  if(p.new_dept&&p.new_html){
+    const m=p.dept_meta||{},nl=cuText(p.new_html);
+    const cards=(new DOMParser().parseFromString(p.new_html,'text/html')).querySelectorAll('.acc .at');
+    h+='<div class="qb-check" style="background:#ecfdf5;color:#065f46;margin-top:8px">🆕 <strong>New department</strong> — it gets its own page, a button in the sidebar under <strong>'+(m.section==='resources'?'Resources &amp; Tools':'Departments')+'</strong> and a tile on the Overview page.</div>'+
+      '<div style="display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start;margin-top:12px">'+
+        '<div><div class="qb-sub" style="margin-bottom:6px">Sidebar button</div><div style="background:var(--primary,#0f3460);border-radius:10px;padding:8px"><button type="button" class="tb" style="pointer-events:none;color:#fff">'+qbEsc((m.icon||'')+' '+(m.name||''))+'</button></div></div>'+
+        '<div style="min-width:220px;max-width:280px"><div class="qb-sub" style="margin-bottom:6px">Overview tile</div><div class="ovgrid" style="grid-template-columns:1fr;margin:0"><div class="ovc" style="pointer-events:none"><div class="oi">'+qbEsc(m.icon||'')+'</div><div class="ot">'+qbEsc(m.name||'')+'</div><div class="os">'+qbEsc(m.overview||'')+'</div></div></div></div>'+
+      '</div>'+
+      '<div style="font-weight:700;margin:14px 0 6px;color:var(--primary)">'+cards.length+' card(s) on the new page</div>'+
+      '<ul class="cu-changes">'+Array.from(cards).map(function(a){return '<li>'+qbEsc(a.textContent.trim())+'</li>';}).join('')+'</ul>'+
+      (lines.length?'<div style="font-weight:700;margin:6px 0 6px;color:var(--primary)">What the AI says it covers</div><ul class="cu-changes">'+lines.map(function(l){return '<li>'+qbEsc(l)+'</li>';}).join('')+'</ul>':'')+
+      '<div style="font-weight:700;margin:6px 0 0;color:var(--primary)">The whole page is new — '+nl.length+' line(s)</div>'+
+      '<div class="cu-diff">'+cuDiff([],nl).html+'</div>'+
+      '<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="qb-btn qb-btn-sec" onclick="cuPreview('+p.id+',\'new\')">👁 How the new department looks</button></div>'+
+      '<div id="cu-prev-'+p.id+'"></div></div>';
+    return h;
+  }
   if(p.new_card){
     const nl=cuText(p.new_html);
     h+='<div style="font-weight:700;margin:12px 0 6px;color:var(--primary)">What the new card covers</div>'+
@@ -22691,7 +22720,7 @@ function cuRenderUpdate(u){
   cuLastShown=u;
   const parts=u.parts||[];
   let h='<div class="qb-card-title" style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap">'+
-    '<span>'+qbEsc(u.department)+' → '+qbEsc(u.card_title||(u.status==='pending'?'finding the card(s)…':'whole department'))+' <span class="cu-st cu-st-'+qbEsc(u.status)+'">'+qbEsc(CU_STATUS[u.status]||u.status)+'</span></span>'+
+    '<span>'+((u.parts||[]).some(function(p){return p.new_dept;})?'🆕 New department: '+qbEsc(u.department):qbEsc(u.department)+' → '+qbEsc(u.card_title||(u.status==='pending'?'finding the card(s)…':'whole department')))+' <span class="cu-st cu-st-'+qbEsc(u.status)+'">'+qbEsc(CU_STATUS[u.status]||u.status)+'</span></span>'+
     '<button class="qb-link" onclick="cuCloseReview()">✕ Close</button></div>'+
     '<div class="qb-sub" style="margin:-8px 0 12px">Sent by '+qbEsc(u.requested_by_name||'an admin')+' · '+cuWhen(u.created_at)+(u.file_name?' · from file “'+qbEsc(u.file_name)+'”':'')+'</div>';
   if(u.status==='pending'){
@@ -22749,7 +22778,8 @@ async function cuApply(id){
   if(!await siteConfirm('Publish '+(n>1?'these '+n+' cards':'this update')+' to the live manual? All staff will see the new version about 1–2 minutes from now.',{title:'Approve & publish',ok:'Approve & publish'}))return;
   const btn=document.getElementById('cu-apply');if(btn){btn.disabled=true;btn.textContent='Publishing…';}
   try{
-    await cuApi('POST','/api/content?action=apply&id='+id,{skip:skip});
+    const done=await cuApi('POST','/api/content?action=apply&id='+id,{skip:skip});
+    if(done.panel){await siteAlert('Published. The new department appears in the sidebar and on the Overview page in about 1–2 minutes — reload the page then to see it.',{title:'Done'});cuLoad();cuOpen(id,true);return;}
     await siteAlert('Published. The live site will show the new version in about 1–2 minutes — reload the page then to see it.',{title:'Done'});
   }catch(e){await siteAlert(e.message,{title:'Not published'});}
   cuLoad();cuOpen(id,true);
@@ -22764,7 +22794,9 @@ async function cuReject(id){
 function cuRetry(id){
   cuApi('GET','/api/content?id='+id).then(function(r){
     const x=r.update,cards=(x.parts||[]).filter(function(p){return p.card_title;});
-    document.getElementById('cu-dept').value=x.panel;cuFillCards(cards.length===1?(cards[0].new_card?'new':cards[0].card_index):null);
+    const nd=(x.parts||[]).some(function(p){return p.new_dept;});
+    document.getElementById('cu-dept').value=nd?'__new__':x.panel;cuFillCards(cards.length===1&&!nd?(cards[0].new_card?'new':cards[0].card_index):null);
+    if(nd&&x.parts[0].title_fixed)document.getElementById('cu-name').value=x.department;
     document.getElementById('cu-info').value=x.info;cuFiles=[];cuRenderFiles();cuCheck();
     document.getElementById('cu-form').scrollIntoView({behavior:'smooth',block:'start'});
     cuMsg('The information is back in the form. Check it, then press “Send to AI” again.');
