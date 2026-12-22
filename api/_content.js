@@ -154,7 +154,7 @@ export function listSections(html) {
   return panels;
 }
 
-function cardTitle(cardHtml) {
+export function cardTitle(cardHtml) {
   const at = /<div class="at"[^>]*>([\s\S]*?)<\/div>\s*<span class="chev"/i.exec(cardHtml) ||
              /<div class="at"[^>]*>([\s\S]*?)<\/div>/i.exec(cardHtml);
   return at ? plain(at[1]) : '(untitled card)';
@@ -192,6 +192,52 @@ export function checkSection(oldHtml, newHtml) {
   if (/javascript\s*:/i.test(s) && !/javascript\s*:/i.test(oldHtml)) problems.push('The new version contains a javascript: link.');
   if (/<style\b/i.test(s) && !/<style\b/i.test(oldHtml)) problems.push('The new version adds styles that were not in the card.');
   return problems;
+}
+
+// A new card may only use the click action every card header has (open / close the card).
+const NEW_CARD_ACTIONS = '<div class="ah" onclick="tog(this)">';
+export const MAX_NEW_CARD_CHARS = 24_000;
+
+/** Checks a NEW card written by the AI. Returns a list of problems (empty = fine). */
+export function checkNewCard(newHtml) {
+  const problems = checkSection(NEW_CARD_ACTIONS, newHtml);
+  const s = String(newHtml).trim();
+  if (!problems.length && !/<div class="ah[\s"][^>]*>/.test(s)) problems.push('The new card has no header.');
+  if (!problems.length && cardTitle(s) === '(untitled card)') problems.push('The new card has no title.');
+  if (s.length > MAX_NEW_CARD_CHARS) problems.push('The new card is too long.');
+  return problems;
+}
+
+/** "[card N] Title" for every card of a department (so the AI does not repeat a card that already exists). */
+export function cardList(html, panel) {
+  const dept = listSections(html).find((p) => p.panel === panel);
+  return dept ? dept.cards.map((c) => `[card ${c.index}] ${c.title}`).join('\n') : '';
+}
+
+/** A card of the department for the AI to copy the look of: a mid-sized one (whole, not shortened). */
+export function exampleCard(html, panel) {
+  const dept = listSections(html).find((p) => p.panel === panel);
+  if (!dept || !dept.cards.length) return '';
+  const fits = dept.cards.filter((c) => c.chars >= 1500 && c.chars <= 9000);
+  const pick = fits.length
+    ? fits.reduce((a, b) => (Math.abs(b.chars - 4000) < Math.abs(a.chars - 4000) ? b : a))
+    : dept.cards.reduce((a, b) => (b.chars < a.chars ? b : a));
+  return findSection(html, panel, pick.index).html;
+}
+
+/** Where a new card goes: after card `after` (or after the department's last card when null). { at, anchor } or null. */
+export function newCardSpot(html, panel, after) {
+  const dept = listSections(html).find((p) => p.panel === panel);
+  if (!dept || !dept.cards.length) return null;
+  const index = after === null || after === undefined ? dept.cards.length - 1 : after;
+  const anchor = findSection(html, panel, index);
+  return anchor ? { at: anchor.end, anchor } : null;
+}
+
+/** The text put into index.html for a new card: a comment line (like the file's other cards) and the card. */
+export function newCardText(title, cardHtml) {
+  const label = String(title).replace(/-{2,}/g, '—').replace(/[<>]/g, '').toUpperCase().slice(0, 120);
+  return `\n\n  <!-- ${label} (added through Content Updates) -->\n  ${String(cardHtml).trim()}`;
 }
 
 // ── The AI's part (run by the Mac mini worker through api/ai-quiz.js) ─────────
@@ -236,15 +282,58 @@ export function buildContentMessages(u) {
 /** { html, changes } from the model's reply, or null if the card is missing. */
 export function parseContentReply(text) {
   const s = String(text || '').replace(/```(?:html)?/gi, '');
-  const card = /<updated_card>\s*([\s\S]*?)\s*<\/updated_card>/i.exec(s);
+  const card = /<(updated_card|new_card)>\s*([\s\S]*?)\s*<\/\1>/i.exec(s);
   if (!card) return null;
   const ch = /<changes>\s*([\s\S]*?)\s*<\/changes>/i.exec(s);
   const changes = ch ? ch[1].split('\n').map((l) => l.replace(/^\s*[-*•]\s*/, '').trim()).filter(Boolean).join('\n') : '';
-  return { html: card[1].trim(), changes: changes.slice(0, 4000) };
+  return { html: card[2].trim(), changes: changes.slice(0, 4000) };
+}
+
+export function buildNewCardMessages(u) {
+  const system = [
+    'You write one NEW card for the staff training manual of a neurology medical practice. A card is HTML.',
+    'You get an EXAMPLE card of the same department, the titles of the cards that already exist, and NEW INFORMATION from a manager.',
+    'Write a new card that teaches the new information clearly to the staff.',
+    'Rules:',
+    '- Build it exactly like the example: the same outer structure, the same classes and the same kinds of boxes, lists, tables and notes.',
+    '- The card starts with <div class="acc"> and its header is <div class="ah" onclick="tog(this)"><div class="at"><div class="si ib">(one emoji)</div>(short title)</div><span class="chev">▼</span></div>, followed by <div class="ab"> with the content.',
+    '- Give it a short, clear title that is not the same as an existing card.',
+    '- Use only facts from the new information. Do not invent anything. Keep the staff\'s wording where it is clear.',
+    '- No onclick other than the header\'s tog(this): no checklists with tick boxes, no scripts, styles, iframes, forms or javascript: links. Inline style="" is fine.',
+    '- No id attributes.',
+    '- Never write patient names or any other patient information into the card.',
+    'Reply in exactly this form, with nothing before or after it:',
+    '<new_card>',
+    '(the complete card HTML, starting with <div class="acc">)',
+    '</new_card>',
+    '<changes>',
+    '- one short line per thing the new card covers',
+    '</changes>',
+  ].join('\n');
+  const titles = [...String(u.scan || '').matchAll(/^\[card \d+\] (.*)$/gm)].map((m) => '- ' + m[1]).join('\n');
+  const user = [
+    `Department: ${u.department}`,
+    u.card_title && u.card_title !== 'New card' ? `Suggested title: ${u.card_title}` : '',
+    u.note ? `Why a new card: ${u.note}` : '',
+    '',
+    '<existing_cards>',
+    titles || '(none)',
+    '</existing_cards>',
+    '',
+    '<example_card>',
+    u.example_html,
+    '</example_card>',
+    '',
+    '<new_information>',
+    u.info,
+    '</new_information>',
+  ].filter((l, i, a) => l !== '' || a[i - 1] !== '').join('\n');
+  return [{ role: 'system', content: system }, { role: 'user', content: user }];
 }
 
 // ── When no card was chosen: the AI first decides which cards the new information belongs in ──
 export const MAX_ROUTE_CARDS = 4;
+export const MAX_NEW_CARDS = 2;
 
 /** Plain text of every card of a department, shortened evenly to fit `budget` characters. */
 export function departmentScan(html, panel, budget) {
@@ -267,14 +356,15 @@ export function buildRouteMessages(u) {
   const system = [
     'You help keep the staff training manual of a neurology medical practice up to date.',
     'You get the cards of one department (number, title and text; long cards are shortened with "…") and NEW INFORMATION from a manager.',
-    'Decide which cards must change so that the manual contains the new information.',
+    'Decide which cards must change so that the manual contains the new information, and whether a NEW card is needed.',
     'Rules:',
     '- Choose only cards whose content really has to change (a fact is new, different or no longer true).',
-    '- If the manual already says everything in the new information, choose no cards.',
-    '- If the information belongs in no card exactly, choose the ONE card where it fits best.',
-    `- Choose at most ${MAX_ROUTE_CARDS} cards.`,
+    '- If the manual already says everything in the new information, choose no cards and no new card.',
+    '- If part of the information fits an existing card, put it there (in "cards").',
+    '- If the information is a new topic that no existing card is about, propose a new card (in "new_cards") instead of forcing it into an unrelated card. Give it a short title and the number of the card it should come after (or null for the end of the department).',
+    `- Choose at most ${MAX_ROUTE_CARDS} existing cards and at most ${MAX_NEW_CARDS} new cards.`,
     'Reply with JSON only, in this exact shape:',
-    '{"cards":[{"card":3,"why":"one short sentence: what has to change in this card"}],"note":"one short sentence for the manager"}',
+    '{"cards":[{"card":3,"why":"one short sentence: what has to change in this card"}],"new_cards":[{"title":"Short title","after":5,"why":"one short sentence: why a new card"}],"note":"one short sentence for the manager"}',
   ].join('\n');
   const user = [
     `Department: ${u.department}`,
@@ -290,7 +380,7 @@ export function buildRouteMessages(u) {
   return [{ role: 'system', content: system }, { role: 'user', content: user }];
 }
 
-/** { cards: [{ index, why }], note } from the model's reply, or null. */
+/** { cards: [{ index, why }], newCards: [{ title, after, why }], note } from the model's reply, or null. */
 export function parseRouteReply(text) {
   const s = String(text || '').replace(/```(?:json)?/gi, '');
   let obj = null;
@@ -305,7 +395,19 @@ export function parseRouteReply(text) {
     cards.push({ index, why: String(c.why || '').replace(/\s+/g, ' ').trim().slice(0, 300) });
     if (cards.length >= MAX_ROUTE_CARDS) break;
   }
-  return { cards, note: String(obj.note || '').replace(/\s+/g, ' ').trim().slice(0, 500) };
+  const newCards = [];
+  for (const c of Array.isArray(obj.new_cards) ? obj.new_cards : []) {
+    const title = String(c?.title || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+    if (!title) continue;
+    const after = c.after === null || c.after === undefined || c.after === '' ? null : Number(c.after);
+    newCards.push({
+      title,
+      after: Number.isInteger(after) && after >= 0 ? after : null,
+      why: String(c.why || '').replace(/\s+/g, ' ').trim().slice(0, 300),
+    });
+    if (newCards.length >= MAX_NEW_CARDS) break;
+  }
+  return { cards, newCards, note: String(obj.note || '').replace(/\s+/g, ' ').trim().slice(0, 500) };
 }
 
 /** True if the AI's card says the same as the old one (only spacing differs). */

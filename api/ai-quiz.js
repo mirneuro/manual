@@ -1,5 +1,6 @@
 // AI work through a job queue: quiz generation (kind 'quiz') and content updates of the manual (kind 'content'
-// rewrites one card; kind 'route' first picks the cards when the admin did not choose one; see api/content.js —
+// rewrites one card; kind 'newcard' writes a new card; kind 'route' first picks the cards when the admin did not
+// choose one, and may propose new cards; see api/content.js —
 // the result waits for an admin's approval there).
 //
 // The AI model (Ollama on the practice's Mac mini) is never reachable from the internet. Instead a small
@@ -32,7 +33,7 @@ import {
 import { isMarkedIdle, markIdle, clearIdle } from './_queue.js';
 import {
   buildContentMessages, parseContentReply, checkSection, buildRouteMessages, parseRouteReply, sameText,
-  readSource, findSection, sha, MAX_CARD_CHARS,
+  buildNewCardMessages, checkNewCard, cardTitle, exampleCard, readSource, findSection, sha, MAX_CARD_CHARS,
 } from './_content.js';
 
 const MIN_COUNT = 3;
@@ -149,6 +150,24 @@ async function claim(res) {
       },
     });
   }
+  if (job.kind === 'newcard') {
+    const u = await pool.query('SELECT department, card_title, note, scan, example_html, info FROM content_updates WHERE id = $1', [job.update_id]);
+    if (!u.rows.length) { await pool.query(`UPDATE ai_jobs SET status = 'cancelled', finished_at = now() WHERE id = $1`, [job.id]); return res.status(200).json({ job: null }); }
+    const upd = u.rows[0];
+    return res.status(200).json({
+      job: {
+        id: job.id,
+        material_title: `Content update: ${upd.department} → new card`,
+        truncated: false,
+        request: {
+          model: cfg.model,
+          reasoning_effort: cfg.effort, // writing, not copying: give it the normal thinking time
+          messages: buildNewCardMessages(upd),
+          temperature: 0.2,
+        },
+      },
+    });
+  }
   const m = await pool.query('SELECT id, title, department, content FROM training_materials WHERE id = $1', [job.material_id]);
   const material = m.rows[0];
   const truncated = material.content.length > cfg.maxInput;
@@ -175,6 +194,7 @@ async function complete(req, res, id) {
   const k = await pool.query('SELECT kind, update_id FROM ai_jobs WHERE id = $1', [id]);
   if (k.rows[0]?.kind === 'content') return completeContent(res, id, k.rows[0].update_id, body.reply);
   if (k.rows[0]?.kind === 'route') return completeRoute(res, id, k.rows[0].update_id, body.reply);
+  if (k.rows[0]?.kind === 'newcard') return completeNewCard(res, id, k.rows[0].update_id, body.reply);
   const { rows } = await pool.query(
     `SELECT j.id, j.status, j.count, m.id AS material_id, m.title, m.department, length(m.content) AS chars
        FROM ai_jobs j JOIN training_materials m ON m.id = j.material_id WHERE j.id = $1`, [id]
@@ -264,7 +284,38 @@ async function completeContent(res, id, updateId, reply) {
   }
 }
 
+async function completeNewCard(res, id, updateId, reply) {
+  const parsed = parseContentReply(reply);
+  if (!parsed) {
+    console.error('AI new-card reply without a card:', reply.slice(0, 500));
+    return fail(res, id, 'The AI did not return the new card.');
+  }
+  const problems = checkNewCard(parsed.html);
+  if (problems.length) return fail(res, id, problems[0]);
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const job = await client.query(
+      `UPDATE ai_jobs SET status = 'done', finished_at = now(), updated_at = now() WHERE id = $1 AND status = 'working'`, [id]
+    );
+    if (!job.rowCount) { await client.query('ROLLBACK'); return res.status(409).json({ error: 'Job was cancelled.' }); }
+    await client.query(
+      `UPDATE content_updates SET status = 'ready', new_html = $2, changes = $3, card_title = $4, error = '', updated_at = now()
+        WHERE id = $1 AND status = 'pending'`,
+      [updateId, parsed.html, parsed.changes, cleanLine(cardTitle(parsed.html), 300)]
+    );
+    await client.query('COMMIT');
+    return res.status(200).json({ status: 'ready', update_id: updateId });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
 // The AI chose the cards: the request becomes one card update per card (the first keeps the request's row).
+// New cards it proposed become rows of their own (new_card), each with a 'newcard' job.
 async function completeRoute(res, id, updateId, reply) {
   const u = await pool.query('SELECT * FROM content_updates WHERE id = $1', [updateId]);
   const req = u.rows[0];
@@ -288,6 +339,23 @@ async function completeRoute(res, id, updateId, reply) {
     picked.push({ ...c, card });
   }
   const note = [parsed.note, skipped.length ? 'Not updated: ' + skipped.join('; ') + '.' : ''].filter(Boolean).join(' ');
+  const fresh = [];
+  for (const n of parsed.newCards) {
+    let after = n.after;
+    if (after !== null) {
+      const anchor = shown.has(after) ? findSection(html, req.panel, after) : null;
+      if (!anchor || anchor.title !== shown.get(after)) after = null; // unknown place: at the end of the department
+      else fresh.push({ ...n, after, anchorHash: sha(anchor.html) });
+    }
+    if (after === null) fresh.push({ ...n, after: null, anchorHash: '' });
+  }
+  const example = fresh.length ? exampleCard(html, req.panel) : '';
+  const titles = req.scan.split('\n').filter((l) => /^\[card \d+\] /.test(l)).join('\n');
+  // every part of the request, existing cards first; the first one keeps the request's row
+  const items = [
+    ...picked.map((p) => ({ type: 'content', ...p })),
+    ...fresh.map((n) => ({ type: 'newcard', ...n })),
+  ];
 
   const client = await pool.connect();
   try {
@@ -296,37 +364,41 @@ async function completeRoute(res, id, updateId, reply) {
       `UPDATE ai_jobs SET status = 'done', finished_at = now(), updated_at = now() WHERE id = $1 AND status = 'working'`, [id]
     );
     if (!job.rowCount) { await client.query('ROLLBACK'); return res.status(409).json({ error: 'Job was cancelled.' }); }
-    if (!picked.length) {
+    if (!items.length) {
       await client.query(
         `UPDATE content_updates SET status = 'no_change', note = $2, error = '', updated_at = now() WHERE id = $1 AND status = 'pending'`,
         [updateId, cleanText(note || 'The AI found nothing in this department that needs to change.', 2000)]
       );
     } else {
-      for (let i = 0; i < picked.length; i++) {
-        const p = picked[i];
+      for (let i = 0; i < items.length; i++) {
+        const p = items[i];
         const why = cleanText([p.why, i === 0 ? note : ''].filter(Boolean).join(' — '), 2000);
+        const row = p.type === 'content'
+          ? { index: p.index, title: cleanLine(p.card.title, 300), old: p.card.html, hash: sha(p.card.html), isNew: false, example: '', scan: '' }
+          : { index: p.after, title: cleanLine(p.title, 300) || 'New card', old: '', hash: p.anchorHash, isNew: true, example, scan: titles };
         let rowId = updateId;
         if (i === 0) {
           await client.query(
-            `UPDATE content_updates SET card_index = $2, card_title = $3, old_html = $4, old_hash = $5, note = $6, updated_at = now()
+            `UPDATE content_updates SET card_index = $2, card_title = $3, old_html = $4, old_hash = $5, note = $6,
+                    new_card = $7, example_html = $8, scan = CASE WHEN $7 THEN $9 ELSE scan END, updated_at = now()
               WHERE id = $1`,
-            [updateId, p.index, cleanLine(p.card.title, 300), p.card.html, sha(p.card.html), why]
+            [updateId, row.index, row.title, row.old, row.hash, why, row.isNew, row.example, row.scan]
           );
         } else {
           const ins = await client.query(
             `INSERT INTO content_updates (panel, card_index, department, card_title, old_html, old_hash, info, file_name,
-                                          requested_by, note, group_id)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
-            [req.panel, p.index, req.department, cleanLine(p.card.title, 300), p.card.html, sha(p.card.html), req.info,
-              req.file_name, req.requested_by, why, updateId]
+                                          requested_by, note, group_id, new_card, example_html, scan)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING id`,
+            [req.panel, row.index, req.department, row.title, row.old, row.hash, req.info,
+              req.file_name, req.requested_by, why, updateId, row.isNew, row.example, row.scan]
           );
           rowId = ins.rows[0].id;
         }
         await client.query(
-          `INSERT INTO ai_jobs (kind, update_id, count, requested_by) VALUES ('content', $1, 0, $2)`, [rowId, req.requested_by]
+          `INSERT INTO ai_jobs (kind, update_id, count, requested_by) VALUES ($3, $1, 0, $2)`, [rowId, req.requested_by, p.type]
         );
       }
-      if (picked.length > 1) await client.query('UPDATE content_updates SET group_id = $1 WHERE id = $1', [updateId]);
+      if (items.length > 1) await client.query('UPDATE content_updates SET group_id = $1 WHERE id = $1', [updateId]);
     }
     await client.query('COMMIT');
   } catch (err) {
@@ -335,8 +407,8 @@ async function completeRoute(res, id, updateId, reply) {
   } finally {
     client.release();
   }
-  if (picked.length) await clearIdle();
-  return res.status(200).json({ status: picked.length ? 'routed' : 'no_change', update_id: updateId, cards: picked.length });
+  if (items.length) await clearIdle();
+  return res.status(200).json({ status: items.length ? 'routed' : 'no_change', update_id: updateId, cards: picked.length, new_cards: fresh.length });
 }
 
 async function fail(res, id, message) {

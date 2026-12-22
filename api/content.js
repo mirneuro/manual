@@ -7,8 +7,9 @@
 //   GET  /api/content                          { updates }  recent requests (no HTML); a request whose new
 //                                              information went into several cards is ONE entry
 //   GET  /api/content?id=5                     { update }   the request, with parts: one per card (old_html, new_html, changes…)
-//   POST /api/content  { panel, card_index?, info, file_name?, phi_confirmed? }  → 201 { update }  (queues the AI)
-//        without card_index the AI first reads the whole department and picks the card(s) to change (or none)
+//   POST /api/content  { panel, card_index?, new_card?, info, file_name?, phi_confirmed? }  → 201 { update }  (queues the AI)
+//        without card_index the AI first reads the whole department and picks the card(s) to change (or none),
+//        and may propose a new card; new_card: true = the AI writes a new card, added at the end of the department
 //   POST /api/content?action=apply&id=5  { skip?: [part ids] }  publish the request's ready cards in one commit
 //   POST /api/content?action=reject&id=5       discard the whole request (also stops the AI if it is still working)
 
@@ -17,14 +18,14 @@ import {
 } from './_lib.js';
 import { clearIdle } from './_queue.js';
 import {
-  sourceMode, readSource, writeSource, listSections, findSection, checkSection, departmentScan, sha,
-  MAX_CARD_CHARS, MAX_INFO_CHARS,
+  sourceMode, readSource, writeSource, listSections, findSection, checkSection, checkNewCard, departmentScan, sha,
+  cardList, exampleCard, newCardSpot, newCardText, MAX_CARD_CHARS, MAX_INFO_CHARS,
 } from './_content.js';
 
 const SCAN_CHARS = 40_000; // how much of a department the AI reads when it has to find the cards itself
 
 const LIST_COLUMNS = `c.id, c.panel, c.card_index, c.department, c.card_title, c.file_name, c.status, c.error, c.commit_sha,
-  c.note, c.group_id, c.created_at, c.updated_at, c.decided_at, length(c.info) AS info_chars,
+  c.note, c.group_id, c.new_card, c.created_at, c.updated_at, c.decided_at, length(c.info) AS info_chars,
   (SELECT count(*)::int FROM content_updates g WHERE g.group_id IS NOT NULL AND g.group_id = c.group_id) AS group_size,
   ru.full_name AS requested_by_name, du.full_name AS decided_by_name`;
 const FROM = `content_updates c LEFT JOIN users ru ON ru.id = c.requested_by LEFT JOIN users du ON du.id = c.decided_by`;
@@ -40,7 +41,7 @@ async function getUpdate(id, full) {
 async function getParts(headId, full) {
   const { rows } = await pool.query(
     `SELECT ${LIST_COLUMNS}${full ? ', c.old_html, c.new_html, c.changes, c.old_hash' : ''} FROM ${FROM}
-      WHERE c.id = $1 OR c.group_id = $1 ORDER BY c.card_index NULLS FIRST, c.id`, [headId]
+      WHERE c.id = $1 OR c.group_id = $1 ORDER BY c.new_card, CASE WHEN c.new_card THEN NULL ELSE c.card_index END NULLS FIRST, c.id`, [headId]
   );
   return rows;
 }
@@ -61,7 +62,7 @@ function summarize(head, parts) {
   return {
     ...head,
     status: requestStatus(parts),
-    card_title: cards.map((p) => p.card_title).join(' + '),
+    card_title: cards.map((p) => (p.new_card ? '🆕 ' : '') + p.card_title).join(' + '),
     card_count: cards.length,
     decided_at: parts.map((p) => p.decided_at).filter(Boolean).sort().pop() || null,
     decided_by_name: parts.find((p) => p.decided_by_name)?.decided_by_name || null,
@@ -86,11 +87,12 @@ async function create(req, res, user) {
   const body = parseBody(req);
   if (!body) return res.status(400).json({ error: 'Invalid JSON body.' });
   const panel = cleanLine(body.panel, 40);
-  const auto = body.card_index === undefined || body.card_index === null || body.card_index === '';
-  const index = auto ? null : Number(body.card_index);
+  const fresh = body.new_card === true;
+  const auto = !fresh && (body.card_index === undefined || body.card_index === null || body.card_index === '');
+  const index = auto || fresh ? null : Number(body.card_index);
   const info = cleanText(body.info, MAX_INFO_CHARS + 1);
   if (!panel) return res.status(400).json({ error: 'Choose a department.' });
-  if (!auto && (!Number.isInteger(index) || index < 0)) return res.status(400).json({ error: 'That card is not valid. Reload the page.' });
+  if (!auto && !fresh && (!Number.isInteger(index) || index < 0)) return res.status(400).json({ error: 'That card is not valid. Reload the page.' });
   if (info.length < 5) return res.status(400).json({ error: 'Write or upload the new information first.' });
   if (info.length > MAX_INFO_CHARS) {
     return res.status(400).json({ error: `The new information is too long (over ${MAX_INFO_CHARS.toLocaleString()} characters). Send only the part for this card.` });
@@ -109,8 +111,12 @@ async function create(req, res, user) {
   if (!dept) return res.status(404).json({ error: 'That department was not found. Reload the page and choose it again.' });
   let card = null;
   let scan = '';
+  let example = '';
   if (auto) {
     scan = departmentScan(html, panel, Math.max(8_000, SCAN_CHARS - info.length)).text;
+  } else if (fresh) {
+    scan = cardList(html, panel);
+    example = exampleCard(html, panel);
   } else {
     card = findSection(html, panel, index);
     if (!card) return res.status(404).json({ error: 'That card was not found. Reload the page and choose it again.' });
@@ -128,14 +134,16 @@ async function create(req, res, user) {
   try {
     await client.query('BEGIN');
     const ins = await client.query(
-      `INSERT INTO content_updates (panel, card_index, department, card_title, old_html, old_hash, info, file_name, requested_by, scan)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
-      [panel, index, cleanLine(dept, 200), card ? cleanLine(card.title, 300) : '', card ? card.html : '', card ? sha(card.html) : '',
-        info, cleanLine(body.file_name, 300), user?.id ?? null, scan]
+      `INSERT INTO content_updates (panel, card_index, department, card_title, old_html, old_hash, info, file_name, requested_by, scan,
+                                    new_card, example_html)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id`,
+      [panel, index, cleanLine(dept, 200), card ? cleanLine(card.title, 300) : fresh ? 'New card' : '', card ? card.html : '',
+        card ? sha(card.html) : '', info, cleanLine(body.file_name, 300), user?.id ?? null, scan, fresh, example]
     );
     id = ins.rows[0].id;
     await client.query(
-      `INSERT INTO ai_jobs (kind, update_id, count, requested_by) VALUES ($3, $1, 0, $2)`, [id, user?.id ?? null, auto ? 'route' : 'content']
+      `INSERT INTO ai_jobs (kind, update_id, count, requested_by) VALUES ($3, $1, 0, $2)`,
+      [id, user?.id ?? null, auto ? 'route' : fresh ? 'newcard' : 'content']
     );
     await client.query('COMMIT');
   } catch (err) {
@@ -145,7 +153,7 @@ async function create(req, res, user) {
     client.release();
   }
   await clearIdle();
-  await audit(user, 'content.request', `${dept} → ${card ? card.title : '(AI picks the cards)'}`);
+  await audit(user, 'content.request', `${dept} → ${card ? card.title : fresh ? '(new card)' : '(AI picks the cards)'}`);
   return res.status(201).json({ update: await getUpdate(id, false) });
 }
 
@@ -161,7 +169,7 @@ async function apply(req, res, user, id) {
   if (!ready.length) return res.status(409).json({ error: 'Nothing in this request is waiting to be published.' });
   if (!chosen.length) return res.status(400).json({ error: 'Choose at least one card to publish, or discard the request.' });
   for (const p of chosen) {
-    const problems = checkSection(p.old_html, p.new_html);
+    const problems = p.new_card ? checkNewCard(p.new_html) : checkSection(p.old_html, p.new_html);
     if (problems.length) return res.status(422).json({ error: `${p.card_title}: ${problems[0]}` });
   }
   if (!sourceMode()) return noSource(res);
@@ -169,7 +177,7 @@ async function apply(req, res, user, id) {
   const who = user ? user.full_name : 'an admin';
   const lines = chosen.map((p) => {
     const ch = p.changes ? p.changes.split('\n').map((l) => '  - ' + l).join('\n') : '';
-    return `- ${p.card_title}${ch ? '\n' + ch : ''}`;
+    return `- ${p.new_card ? 'NEW CARD: ' : ''}${p.card_title}${ch ? '\n' + ch : ''}`;
   }).join('\n');
   const title = chosen.length === 1 ? chosen[0].card_title : `${chosen.length} cards`;
   const message = `Content update: ${first.department} → ${title}\n\n${lines}\n\nRequested in the manual's Content Updates page; approved by ${who}.`;
@@ -178,6 +186,19 @@ async function apply(req, res, user, id) {
     const { html, base } = await readSource();
     const spots = [];
     for (const p of chosen) {
+      if (p.new_card) {
+        // goes right after the card the AI chose (which must not have changed), or at the end of the department
+        const spot = newCardSpot(html, p.panel, p.card_index);
+        if (!spot || (p.card_index !== null && sha(spot.anchor.html) !== p.old_hash)) {
+          await pool.query(
+            `UPDATE content_updates SET status = 'failed', error = $2, updated_at = now() WHERE id = $1 AND status = 'ready'`,
+            [p.id, 'The card this new card was to follow was changed after the AI wrote it. Send the new information again.']
+          );
+          return res.status(409).json({ error: `The place for the new card “${p.card_title}” changed after the AI wrote it, so nothing was published. Send the new information again.` });
+        }
+        spots.push({ start: spot.at, end: spot.at, html: newCardText(p.card_title, p.new_html), id: Number(p.id) });
+        continue;
+      }
       const card = findSection(html, p.panel, p.card_index);
       if (!card || sha(card.html) !== p.old_hash) {
         await pool.query(
@@ -186,12 +207,13 @@ async function apply(req, res, user, id) {
         );
         return res.status(409).json({ error: `“${p.card_title}” was changed after the AI made this update, so nothing was published. Send the new information again.` });
       }
-      spots.push({ card, html: p.new_html });
+      spots.push({ start: card.start, end: card.end, html: p.new_html, id: Number(p.id) });
     }
-    // replace from the end of the file backwards, so earlier positions stay valid
-    spots.sort((x, y) => y.card.start - x.card.start);
+    // change from the end of the file backwards, so earlier positions stay valid (new cards at the same place:
+    // the later one first, so they end up in the order they were made)
+    spots.sort((x, y) => y.start - x.start || y.id - x.id);
     let next = html;
-    for (const sp of spots) next = next.slice(0, sp.card.start) + sp.html + next.slice(sp.card.end);
+    for (const sp of spots) next = next.slice(0, sp.start) + sp.html + next.slice(sp.end);
     try {
       saved = await writeSource(next, base, message);
       break;
@@ -274,7 +296,7 @@ async function route(req, res) {
             `SELECT status, attempts, error FROM ai_jobs WHERE update_id = $1 ORDER BY id DESC LIMIT 1`, [waiting.id]
           );
           u.job = j.rows[0] || null;
-          u.finding = waiting.card_index === null;
+          u.finding = waiting.card_index === null && !waiting.new_card;
           if (u.job?.status === 'queued') await clearIdle();
         }
         return res.status(200).json({ update: u });
@@ -294,7 +316,9 @@ async function route(req, res) {
       const updates = [];
       for (const [key, parts] of groups) {
         const head = parts.find((p) => String(p.id) === key) || parts[parts.length - 1];
-        parts.sort((a, b) => (a.card_index ?? -1) - (b.card_index ?? -1));
+        // existing cards in page order, then new cards in the order they were made
+        const at = (p) => (p.new_card ? -1 : p.card_index ?? -1);
+        parts.sort((a, b) => Number(a.new_card) - Number(b.new_card) || at(a) - at(b) || Number(a.id) - Number(b.id));
         updates.push(summarize(head, parts));
       }
       updates.sort((a, b) => Number(b.id) - Number(a.id));
