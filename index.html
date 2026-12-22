@@ -434,7 +434,6 @@ body:not(.is-admin) .ovc[onclick*="'results'"],body:not(.is-admin) .ovc[onclick*
   <button class="tb" onclick="sw('pa',this)">📝 Prior Authorization</button>
   <button class="tb" onclick="sw('cm',this)">🫀 Care Management</button>
   <button class="tb" onclick="sw('cog',this)">🧠 Cognitive Assessment</button>
-  <button class="tb" onclick="sw('advance-eligibility-and',this)">📋 Advance Eligibility and VOB</button>
   <div class="nav-sec">Resources &amp; Tools</div>
   <button class="tb" onclick="sw('map',this)">💊 Medication Assistance</button>
   <button class="tb" onclick="sw('rx',this)">💊 Pharmacy Contacts</button>
@@ -505,7 +504,6 @@ body:not(.is-admin) .ovc[onclick*="'results'"],body:not(.is-admin) .ovc[onclick*
     <div class="ovc" onclick="swId('cala')"><div class="oi">🤲</div><div class="ot">Cala Health</div><div class="os">TAPS Therapy · Essential Tremor · Medicare Criteria</div></div>
     <div class="ovc" onclick="swId('mco')"><div class="oi">🏥</div><div class="ot">MD MCO Care Mgmt</div><div class="os">Case Manager · REM Program · HealthChoice MCOs</div></div>
     <div class="ovc" onclick="swId('b12')"><div class="oi">💉</div><div class="ot">B-12 Administration</div><div class="os">Injection Technique · Sites · Safety · Disposal</div></div>
-    <div class="ovc" onclick="swId('advance-eligibility-and')"><div class="oi">📋</div><div class="ot">Advance Eligibility and VOB</div><div class="os">Verification Basics · Workflow Steps · Special Plans &amp; Cases · Documentation &amp; C</div></div>
     <div class="ovc" onclick="swId('quiz')"><div class="oi">🎓</div><div class="ot">Quiz Center</div><div class="os">Knowledge Assessments · All Departments</div></div>
     <div class="ovc" onclick="swId('myresults')"><div class="oi">📈</div><div class="ot" style="color:#0d1e3d">My Quiz Results</div><div class="os">Your Scores · Passed &amp; Pending · Attempt History</div></div>
     <div class="ovc" onclick="swId('results')"><div class="oi">📊</div><div class="ot" style="color:#0d1e3d">Quiz Results</div><div class="os">Admin · All Staff Results</div></div>
@@ -19097,183 +19095,6 @@ document.addEventListener('DOMContentLoaded',function(){
   </div>
 
 </div><!-- end panel-sbar -->
-
-<!-- ===== ADVANCE ELIGIBILITY AND VOB (added through Content Updates) ===== -->
-<div id="panel-advance-eligibility-and" class="tab-panel">
-  <div class="dept-hdr">
-    <h2>📋 Advance Eligibility and VOB – Eligibility &amp; Benefits Verification for Front Desk, Scheduling &amp; Billing</h2>
-    <p>This page provides staff with the procedures, timing, and documentation required to verify patient coverage, benefits, and authorizations before visits.</p>
-    <div class="tags"><span class="tag">Eligibility</span><span class="tag">Benefits</span><span class="tag">Verification</span><span class="tag">Billing</span><span class="tag">Scheduling</span></div>
-  </div>
-
-  <div class="acc">
-    <div class="ah" onclick="tog(this)"><div class="at"><div class="si io">📋</div>Eligibility & Benefits Verification Overview<span class="badge bw">Important</span></div><span class="chev">▼</span></div>
-    <div class="ab">
-        <div class="sub"><div class="sub-title">Why We Verify</div>
-            <ul class="cl">
-                <li>Ensures the patient is covered on the date of service.</li>
-                <li>Determines the patient’s financial responsibility so the front desk can collect at the visit.</li>
-                <li>Confirms that any required referral or authorization is in place before the patient walks in.</li>
-            </ul>
-        </div>
-        <div class="sub"><div class="sub-title">Timing Rule</div>
-            <p>Review the schedule 2 weeks in advance to allow time for referrals and authorizations.</p>
-        </div>
-        <div class="sub"><div class="sub-title">Consequences of Missing Verification</div>
-            <ul class="cl">
-                <li>Claims may be denied, resulting in lost revenue.</li>
-                <li>Patients may receive surprise bills.</li>
-            </ul>
-        </div>
-    </div>
-</div>
-
-  <div class="acc">
-    <div class="ah" onclick="tog(this)"><div class="at"><div class="si io">🔍</div>Verification Workflow (Portal)</div><span class="chev">▼</span></div>
-    <div class="ab">
-        <ol class="st">
-            <li><strong>Step 1 – Open the Correct Portal</strong>
-                <ul class="cl">
-                    <li>Use the insurance information in the patient’s Demographics.</li>
-                    <li>Log in to the payer’s portal with your saved credentials.</li>
-                    <li>Search by member ID and date of birth.</li>
-                </ul>
-            </li>
-            <li><strong>Step 2 – Check Coverage</strong>
-                <ul class="cl">
-                    <li>Confirm the plan is active on the date of service.</li>
-                    <li>Note effective and termination dates.</li>
-                    <li>Record plan name and type (HMO, PPO, POS, EPO, Medicare Advantage, Medicaid MCO).</li>
-                </ul>
-            </li>
-            <li><strong>Step 3 – Check Coordination of Benefits (COB)</strong>
-                <ul class="cl">
-                    <li>Determine if the plan is primary or secondary.</li>
-                    <li>Verify any other insurance listed; if COB is out of date, inform the patient before the visit.</li>
-                </ul>
-            </li>
-            <li><strong>Step 4 – Check the PCP</strong>
-                <ul class="cl">
-                    <li>Record the PCP on file.</li>
-                    <li>For HMO plans, ensure the referral originates from this PCP.</li>
-                </ul>
-            </li>
-            <li><strong>Step 5 – Health Benefits: Deductible & Out‑of‑Pocket</strong>
-                <ul class="cl">
-                    <li>Record total deductible, amount met, and remaining.</li>
-                    <li>Record out‑of‑pocket maximum, amount met, and remaining.</li>
-                    <li>Record coinsurance percentage.</li>
-                </ul>
-            </li>
-            <li><strong>Step 6 – Professional (Office) Visit Benefits</strong>
-                <ul class="cl">
-                    <li>Select the correct category: Specialist for neurology or PCP for primary care.</li>
-                    <li>Record copay, deductible applicability, coinsurance, and referral or authorization requirement.</li>
-                </ul>
-            </li>
-            <li><strong>Step 7 – Call the Insurance When Portal Is Unclear</strong>
-                <ul class="cl">
-                    <li>Use when portal shows no data, conflicting info, unexplained termination, or no plan listed.</li>
-                    <li>Record representative name, date/time, and call reference number.</li>
-                </ul>
-            </li>
-        </ol>
-    </div>
-</div>
-
-  <div class="acc">
-    <div class="ah" onclick="tog(this)"><div class="at"><div class="si io">🛠️</div>Special Plans & Cases</div><span class="chev">▼</span></div>
-    <div class="ab">
-        <div class="sub"><div class="sub-title">Plans Requiring Referral by Default</div>
-            <table class="tbl">
-                <thead><tr><th>Plan</th><th>Notes</th></tr></thead>
-                <tbody>
-                    <tr><td>Johns Hopkins plans</td><td>Referral needed for specialist visits</td></tr>
-                    <tr><td>Priority Partners (Maryland Medicaid MCO)</td><td>Referral from PCP</td></tr>
-                    <tr><td>US Family Health Plan (USFHP)</td><td>Military (TRICARE Prime‑type) – referral required</td></tr>
-                    <tr><td>TRICARE Prime</td><td>Referral or auth from PCM (primary care manager)</td></tr>
-                    <tr><td>Any HMO</td><td>Always check PCP and referral</td></tr>
-                </tbody>
-            </table>
-        </div>
-        <div class="sub"><div class="sub-title">Medicare Supplement (Medigap) Plans</div>
-            <table class="tbl">
-                <thead><tr><th>Plan</th><th>Part B Deductible</th><th>Coinsurance</th><th>Patient Owes</th></tr></thead>
-                <tbody>
-                    <tr><td>Plan F</td><td>Covered</td><td>Covered</td><td>$0</td></tr>
-                    <tr><td>Plan G</td><td>Not covered</td><td>Covered</td><td>Part B deductible until met, then $0</td></tr>
-                    <tr><td>Plan N</td><td>Not covered</td><td>Covered, minus copays</td><td>Part B deductible + up to $20 office‑visit copay + up to $50 ER copay (waived if admitted)</td></tr>
-                    <tr><td>Plan C</td><td>Covered</td><td>Covered</td><td>$0 (closed to new enrollees since 2020)</td></tr>
-                    <tr><td>Plans K & L</td><td>Not covered</td><td>Partial (50% & 75%)</td><td>Share of cost up to annual cap</td></tr>
-                </tbody>
-            </table>
-        </div>
-        <div class="sub"><div class="sub-title">Motor Vehicle Accident (MVA) Cases</div>
-            <ul class="cl">
-                <li>Gather auto insurance carrier, claim number, DOA, adjuster contact, carrier billing address, and attorney info if applicable.</li>
-                <li>Confirm claim is open, PIP is available, and remaining PIP coverage.</li>
-                <li>Use patient’s health insurance as backup once PIP is exhausted.</li>
-            </ul>
-        </div>
-        <div class="sub"><div class="sub-title">Workers' Compensation</div>
-            <ul class="cl">
-                <li>NO AUTH = NO VISIT – authorization required before every visit.</li>
-                <li>Collect adjuster name, phone, fax, email, WC carrier claim mailing address, and insurance details.</li>
-                <li>Only treat body parts accepted by the claim; neurology treatment must relate to the work injury.</li>
-            </ul>
-        </div>
-        <div class="sub"><div class="sub-title">Veterans Affairs (VA) Community Care</div>
-            <ol class="st">
-                <li>New patients: Call VA referral number, obtain authorization over the phone, record auth number, validity dates, and visit limits.</li>
-                <li>Established patients: Complete RFS form, attach last office visit notes, fax both to VA at least 14 days before next visit, track visits used vs. allowed.</li>
-            </ol>
-        </div>
-    </div>
-</div>
-
-  <div class="acc">
-    <div class="ah" onclick="tog(this)"><div class="at"><div class="si io">📝</div>Documentation & Quick Checklist</div><span class="chev">▼</span></div>
-    <div class="ab">
-        <div class="sub"><div class="sub-title">talkEHR Documentation Steps</div>
-            <ol class="st">
-                <li>Add a note in Demographics with coverage, benefits, referral or auth info.</li>
-                <li>Check patient’s claims for past balances and credits; add to the note.</li>
-                <li>Enter all amounts due at the visit in the Copay section (copay, deductible or coinsurance, past balance).</li>
-            </ol>
-        </div>
-        <div class="sub"><div class="sub-title">Sample Note (Portal)</div>
-            <pre>ELIG VERIFIED 12/16/2026 via Availity - [initials]
-Ins: Aetna PPO - Active eff 01/01/2026 - Primary
-PCP: N/A (PPO, no referral req)
-Ded: $1,500 / met $1,200 / rem $300
-OOP: $5,000 / met $1,800 / rem $3,200
-OV Specialist: $50 copay, ded does not apply
-Past balance: $35.00 (DOS 10/02/2026) Credit: $0
-Collect at visit: $85.00 ($50 copay + $35 balance)</pre>
-        </div>
-        <div class="sub"><div class="sub-title">Sample Note (Call)</div>
-            <pre>ELIG VERIFIED 12/16/2026 by phone - rep Maria, ref# 123456789 - [initials]</pre>
-        </div>
-        <div class="sub"><div class="sub-title">Quick Checklist</div>
-            <ul class="cl">
-                <li>Schedule reviewed 2 weeks ahead.</li>
-                <li>Coverage active on date of service.</li>
-                <li>COB: primary or secondary confirmed.</li>
-                <li>PCP checked (HMO) and referral on file.</li>
-                <li>Deductible and OOP: total, met, remaining.</li>
-                <li>Specialist or PCP office visit benefits recorded.</li>
-                <li>Called payer if portal unclear.</li>
-                <li>MVA: claim open, PIP available, adjuster and billing info.</li>
-                <li>WC: auth, adjuster, billing and insurance info.</li>
-                <li>VA: auth (new) or RFS faxed 14+ days ahead (established).</li>
-                <li>Demographics note added.</li>
-                <li>Past balances and credits checked and noted.</li>
-                <li>Amount due entered in the Copay section.</li>
-            </ul>
-        </div>
-    </div>
-</div>
-</div>
 
 <!-- ===== QUIZ CENTER ===== -->
 <div id="panel-quiz" class="tab-panel">
