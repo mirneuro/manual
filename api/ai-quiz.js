@@ -99,13 +99,15 @@ async function claim(res) {
     [MAX_ATTEMPTS]
   );
   for (const r of stale.rows) if (r.update_id) await contentFailed(r.update_id, 'The AI worker stopped before finishing.');
+  // (prev_error: why the last try was refused, so the AI can avoid it this time)
   const { rows } = await pool.query(
-    `UPDATE ai_jobs SET status = 'working', attempts = attempts + 1, started_at = now(), error = '', updated_at = now()
-      WHERE id = (
-        SELECT id FROM ai_jobs
-         WHERE status = 'queued' OR (status = 'working' AND started_at < now() - interval '${STALE_MINUTES} minutes')
-         ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED)
-      RETURNING id, material_id, count, kind, update_id`
+    `WITH c AS (
+       SELECT id, error FROM ai_jobs
+        WHERE status = 'queued' OR (status = 'working' AND started_at < now() - interval '${STALE_MINUTES} minutes')
+        ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED)
+     UPDATE ai_jobs j SET status = 'working', attempts = j.attempts + 1, started_at = now(), error = '', updated_at = now()
+       FROM c WHERE j.id = c.id
+     RETURNING j.id, j.material_id, j.count, j.kind, j.update_id, j.attempts, c.error AS prev_error`
   );
   const job = rows[0];
   if (!job) {
@@ -145,7 +147,7 @@ async function claim(res) {
         request: {
           model: cfg.model,
           reasoning_effort: 'low', // mostly copying the card; little reasoning needed, and much faster
-          messages: buildContentMessages(upd),
+          messages: withRetryNote(buildContentMessages(upd), job),
           temperature: 0.1,
         },
       },
@@ -159,7 +161,7 @@ async function claim(res) {
         id: job.id,
         material_title: 'Content update: new department',
         truncated: false,
-        request: { model: cfg.model, reasoning_effort: cfg.effort, messages: buildNewDeptMessages(u.rows[0]), temperature: 0.2 },
+        request: { model: cfg.model, reasoning_effort: cfg.effort, messages: withRetryNote(buildNewDeptMessages(u.rows[0]), job), temperature: 0.2 },
       },
     });
   }
@@ -175,7 +177,7 @@ async function claim(res) {
         request: {
           model: cfg.model,
           reasoning_effort: cfg.effort, // writing, not copying: give it the normal thinking time
-          messages: buildNewCardMessages(upd),
+          messages: withRetryNote(buildNewCardMessages(upd), job),
           temperature: 0.2,
         },
       },
@@ -258,6 +260,13 @@ async function complete(req, res, id) {
 }
 
 // ── Content updates ──
+/** On a second try, tells the AI why its first answer was refused. */
+function withRetryNote(messages, job) {
+  if (job.attempts < 2 || !job.prev_error) return messages;
+  const last = messages[messages.length - 1];
+  return [...messages.slice(0, -1), { ...last, content: `${last.content}\n\nYour previous answer was refused: ${job.prev_error} Follow the rules and the building blocks exactly this time.` }];
+}
+
 async function contentFailed(updateId, message) {
   await pool.query(
     `UPDATE content_updates SET status = 'failed', error = $2, updated_at = now() WHERE id = $1 AND status = 'pending'`,

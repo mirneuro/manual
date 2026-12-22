@@ -14,6 +14,8 @@
 //        new department: page, sidebar button and overview tile
 //   POST /api/content?action=apply&id=5  { skip?: [part ids] }  publish the request's ready cards in one commit
 //   POST /api/content?action=reject&id=5       discard the whole request (also stops the AI if it is still working)
+//   POST /api/content?action=again&id=5        "Send to AI again": the AI makes the request again from the same
+//                                              information (the current result is replaced; not for published ones)
 //   POST /api/content?action=unpublish&id=5    take a published request off the site again (one commit) and put it
 //                                              back to "ready to review"; refused if what it added was changed since
 
@@ -45,7 +47,7 @@ async function getUpdate(id, full) {
 // A request = its first row plus the rows the AI added for more cards (group_id = the first row's id).
 async function getParts(headId, full) {
   const { rows } = await pool.query(
-    `SELECT ${LIST_COLUMNS}${full ? ', c.old_html, c.new_html, c.changes, c.old_hash, c.dept_meta' : ''} FROM ${FROM}
+    `SELECT ${LIST_COLUMNS}${full ? ', c.old_html, c.new_html, c.changes, c.old_hash, c.dept_meta, c.info, c.title_fixed' : ''} FROM ${FROM}
       WHERE c.id = $1 OR c.group_id = $1 ORDER BY c.new_card, CASE WHEN c.new_card THEN NULL ELSE c.card_index END NULLS FIRST, c.id`, [headId]
   );
   return rows;
@@ -388,6 +390,80 @@ async function unpublish(res, user, id) {
   return res.status(200).json({ commit_url: saved.url, unpublished: done.length });
 }
 
+// Send to AI again: the request starts over as it was sent (same information, same kind of job), with the
+// manual as it is now. Extra cards the AI had added to the request are dropped; it picks them again.
+async function again(res, user, id) {
+  const first = await getUpdate(id, false);
+  if (!first) return res.status(404).json({ error: 'Update not found.' });
+  const headId = first.group_id || first.id;
+  const parts = await getParts(headId, true);
+  if (parts.some((p) => p.status === 'pending')) return res.status(409).json({ error: 'The AI is already working on this request.' });
+  if (parts.some((p) => p.status === 'applied')) {
+    return res.status(409).json({ error: 'This update is published. Unpublish it first, then send it to the AI again.' });
+  }
+  const head = parts.find((p) => String(p.id) === String(headId));
+  const k = await pool.query('SELECT kind FROM ai_jobs WHERE update_id = $1 ORDER BY id LIMIT 1', [headId]);
+  const kind = k.rows[0]?.kind || (head.new_dept ? 'newdept' : head.new_card ? 'newcard' : head.card_index === null ? 'route' : 'content');
+  if (!sourceMode()) return noSource(res);
+  const { html } = await readSource();
+
+  const row = { // what the request looks like before the AI's work, for each kind
+    status: 'pending', new_html: null, changes: '', error: '', note: '', group_id: null, commit_sha: '',
+    decided_by: null, decided_at: null, dept_meta: '',
+  };
+  if (kind === 'newdept') {
+    Object.assign(row, {
+      panel: '', department: head.title_fixed ? head.department : 'New department', card_title: head.title_fixed ? head.department : 'New department',
+      scan: departmentList(html), example_html: exampleAnyCard(html),
+    });
+  } else {
+    if (!listSections(html).some((d) => d.panel === head.panel)) {
+      return res.status(404).json({ error: 'This department is no longer in the manual. Send the information again from the form.' });
+    }
+    if (kind === 'route') {
+      Object.assign(row, {
+        card_index: null, card_title: '', old_html: '', old_hash: '', new_card: false, example_html: '',
+        scan: departmentScan(html, head.panel, Math.max(8_000, SCAN_CHARS - head.info.length)).text,
+      });
+    } else if (kind === 'newcard') {
+      Object.assign(row, {
+        card_index: null, card_title: head.title_fixed ? head.card_title : 'New card', old_hash: '',
+        scan: cardList(html, head.panel), example_html: exampleCard(html, head.panel),
+      });
+    } else {
+      // the same card, as it is now (it must still be the same card)
+      const card = findSection(html, head.panel, head.card_index);
+      if (!card || card.title !== head.card_title) {
+        return res.status(409).json({ error: 'That card has moved or been renamed. Send the information again from the form.' });
+      }
+      if (card.html.length > MAX_CARD_CHARS) return res.status(400).json({ error: 'This card is too big for the AI to rewrite in one go.' });
+      Object.assign(row, { old_html: card.html, old_hash: sha(card.html) });
+    }
+  }
+  const cols = Object.keys(row);
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query(`UPDATE ai_jobs SET status = 'cancelled', finished_at = now(), updated_at = now()
+                          WHERE update_id IN (SELECT id FROM content_updates WHERE id = $1 OR group_id = $1) AND status IN ('queued', 'working')`, [headId]);
+    await client.query('DELETE FROM content_updates WHERE group_id = $1 AND id <> $1', [headId]);
+    await client.query(
+      `UPDATE content_updates SET ${cols.map((c, i) => `${c} = $${i + 2}`).join(', ')}, updated_at = now() WHERE id = $1`,
+      [headId, ...cols.map((c) => row[c])]
+    );
+    await client.query(`INSERT INTO ai_jobs (kind, update_id, count, requested_by) VALUES ($3, $1, 0, $2)`, [headId, user?.id ?? null, kind]);
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
+  await clearIdle();
+  await audit(user, 'content.again', `${first.department} → ${first.card_title || '(AI picks the cards)'}`);
+  return res.status(200).json({ ok: true, id: headId });
+}
+
 async function reject(res, user, id) {
   const first = await getUpdate(id, false);
   if (!first) return res.status(404).json({ error: 'Update not found.' });
@@ -440,6 +516,7 @@ async function route(req, res) {
         const info = await pool.query('SELECT info FROM content_updates WHERE id = $1', [headId]);
         parts.forEach((p) => {
           delete p.old_hash;
+          delete p.info; // sent once, on the request
           try { p.dept_meta = p.dept_meta ? JSON.parse(p.dept_meta) : null; } catch { p.dept_meta = null; }
         });
         const u = { ...summarize(head, parts), info: info.rows[0]?.info || '', parts };
@@ -485,6 +562,7 @@ async function route(req, res) {
       if (action === 'apply') return apply(req, res, user, id);
       if (action === 'reject') return reject(res, user, id);
       if (action === 'unpublish') return unpublish(res, user, id);
+      if (action === 'again') return again(res, user, id);
       return res.status(400).json({ error: 'Unknown action.' });
     }
 
