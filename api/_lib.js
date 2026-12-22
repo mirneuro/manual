@@ -167,7 +167,13 @@ export function ensureSchema() {
       -- a NEW card (job kind 'newcard'): old_html stays empty; card_index = the card it goes after (empty = at the
       -- end of the department) and old_hash that card's hash; example_html = a card of the department to copy the style of
       ALTER TABLE content_updates ADD COLUMN IF NOT EXISTS new_card BOOLEAN NOT NULL DEFAULT false;
-      ALTER TABLE content_updates ADD COLUMN IF NOT EXISTS example_html TEXT NOT NULL DEFAULT '';`).catch((err) => { schemaReady = null; throw err; });
+      ALTER TABLE content_updates ADD COLUMN IF NOT EXISTS example_html TEXT NOT NULL DEFAULT '';
+      -- title_fixed: the admin typed the new card's / department's name (the AI must keep it).
+      -- A NEW department (job kind 'newdept'): new_dept, panel stays '' until it is published; dept_meta = JSON
+      -- { name, icon, heading, summary, tags, overview, section } for its sidebar button, overview tile and header
+      ALTER TABLE content_updates ADD COLUMN IF NOT EXISTS title_fixed BOOLEAN NOT NULL DEFAULT false;
+      ALTER TABLE content_updates ADD COLUMN IF NOT EXISTS new_dept BOOLEAN NOT NULL DEFAULT false;
+      ALTER TABLE content_updates ADD COLUMN IF NOT EXISTS dept_meta TEXT NOT NULL DEFAULT '';`).catch((err) => { schemaReady = null; throw err; });
   }
   return schemaReady;
 }

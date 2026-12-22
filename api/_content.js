@@ -208,6 +208,18 @@ export function checkNewCard(newHtml) {
   return problems;
 }
 
+/** Puts the admin's own title into a card the AI wrote (the text after the icon in the card's header). */
+export function setCardTitle(cardHtml, title) {
+  const t = String(title || '').trim();
+  if (!t) return cardHtml;
+  return String(cardHtml).replace(
+    /(<div class="at"[^>]*>\s*(?:<div class="si[^"]*"[^>]*>[^<]*<\/div>)?)([\s\S]*?)(<\/div>)/i,
+    (m, a, _b, c) => a + esc(t) + c
+  );
+}
+
+const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
 /** "[card N] Title" for every card of a department (so the AI does not repeat a card that already exists). */
 export function cardList(html, panel) {
   const dept = listSections(html).find((p) => p.panel === panel);
@@ -223,6 +235,197 @@ export function exampleCard(html, panel) {
     ? fits.reduce((a, b) => (Math.abs(b.chars - 4000) < Math.abs(a.chars - 4000) ? b : a))
     : dept.cards.reduce((a, b) => (b.chars < a.chars ? b : a));
   return findSection(html, panel, pick.index).html;
+}
+
+/** A card from anywhere in the manual to copy the look of (for a new department). */
+export function exampleAnyCard(html) {
+  let best = null;
+  for (const d of listSections(html)) {
+    for (const c of d.cards) {
+      if (c.chars < 1500 || c.chars > 9000) continue;
+      if (!best || Math.abs(c.chars - 4000) < Math.abs(best.chars - 4000)) best = { panel: d.panel, ...c };
+    }
+  }
+  return best ? findSection(html, best.panel, best.index).html : '';
+}
+
+/** "- Title" for every department, so the AI does not make one that already exists. */
+export function departmentList(html) {
+  return listSections(html).map((d) => '- ' + d.title).join('\n');
+}
+
+// ── A new department: the AI writes its details and cards; the page parts around them are built here ──
+export const MAX_DEPT_CARDS = 6;
+const SECTIONS = { departments: 'Resources &amp; Tools', resources: 'Quizzes' }; // the sidebar heading it goes above
+const RESERVED = new Set(['ov', ...SKIP_PANELS]);
+
+function firstIcon(text) {
+  const seg = new Intl.Segmenter('en', { granularity: 'grapheme' });
+  for (const { segment } of seg.segment(String(text || '').trim())) {
+    if (/^[\p{Extended_Pictographic}\p{Emoji_Presentation}]/u.test(segment) && !/[\w<>&"'\s]/.test(segment)) return segment;
+    break;
+  }
+  return '📘';
+}
+
+/** The department's details, cleaned: { name, icon, heading, summary, tags: [], overview, section }. */
+export function cleanDeptMeta(m, fixedName) {
+  const line = (v, n) => String(v || '').replace(/\s+/g, ' ').trim().slice(0, n);
+  const name = line(fixedName, 40) || line(m?.name, 40) || 'New Department';
+  let heading = line(m?.heading, 120) || name;
+  if (fixedName && !heading.toLowerCase().startsWith(name.toLowerCase())) {
+    // the admin's name, with the AI's description of the page (the part after its dash), if any
+    const about = line(m?.heading, 120).split(/\s[—–-]\s/).slice(1).join(' — ');
+    heading = about ? `${name} — ${about}`.slice(0, 120) : name;
+  }
+  const tags = (Array.isArray(m?.tags) ? m.tags : String(m?.tags || '').split(/[|,]/)).map((t) => line(t, 30)).filter(Boolean).slice(0, 6);
+  return {
+    name,
+    icon: firstIcon(m?.icon),
+    heading,
+    summary: line(m?.summary, 400),
+    tags,
+    overview: line(m?.overview, 80) || tags.slice(0, 3).join(' · '),
+    section: m?.section === 'resources' ? 'resources' : 'departments',
+  };
+}
+
+/** The department header (same layout as the other departments). */
+export function deptHeader(meta) {
+  return [
+    '<div class="dept-hdr">',
+    `    <h2>${esc(meta.icon)} ${esc(meta.heading)}</h2>`,
+    meta.summary ? `    <p>${esc(meta.summary)}</p>` : '',
+    meta.tags.length ? `    <div class="tags">${meta.tags.map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>` : '',
+    '  </div>',
+  ].filter(Boolean).join('\n');
+}
+
+/** The cards of the department's page (its top-level boxes after the header). */
+function topBoxes(html) {
+  const s = String(html).trim();
+  return divs(s).filter((d) => d.depth === 0 && d.end > 0).map((d) => s.slice(d.start, d.end));
+}
+
+/** Checks a new department (header + cards). Returns a list of problems (empty = fine). */
+export function checkNewDept(pageHtml, meta) {
+  const boxes = topBoxes(pageHtml);
+  if (!boxes.length || boxes[0] !== deptHeader(meta)) return ['The department’s header is not in the expected form.'];
+  const cards = boxes.slice(1);
+  if (!cards.length) return ['The AI did not write any cards for the new department.'];
+  if (cards.length > MAX_DEPT_CARDS) return [`The new department has too many cards (${cards.length}).`];
+  for (const c of cards) {
+    const p = checkNewCard(c);
+    if (p.length) return [`“${cardTitle(c)}”: ${p[0]}`];
+  }
+  // nothing but those boxes (and spaces) on the page
+  let rest = String(pageHtml).trim();
+  for (const b of boxes) rest = rest.replace(b, '');
+  if (rest.trim()) return ['The new department contains text outside its cards.'];
+  return [];
+}
+
+/** The page's header and cards together (what is saved and shown in the review). */
+export function deptPage(meta, cards) {
+  return [deptHeader(meta), ...cards.map((c) => String(c).trim())].join('\n\n  ');
+}
+
+/** A free key for the department's page (used in its id and its sidebar button): letters, digits and "-". */
+export function newDeptKey(html, name) {
+  const base = String(name).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 24).replace(/-+$/, '') || 'dept';
+  for (let i = 1; ; i++) {
+    const key = i === 1 ? base : `${base}-${i}`;
+    if (!RESERVED.has(key) && !html.includes(`id="panel-${key}"`) && !html.includes(`'${key}'`)) return key;
+  }
+}
+
+/**
+ * The three places a new department is added: its sidebar button, its overview tile and its page.
+ * Returns [{ start, end, html }] (insertions), or { error } if the page's layout is not as expected.
+ */
+export function newDeptEdits(html, meta, pageHtml, key) {
+  const lineStart = (i) => html.lastIndexOf('\n', i) + 1;
+  const navAt = html.indexOf(`<div class="nav-sec">${SECTIONS[meta.section]}</div>`);
+  const tileAt = html.indexOf(`<div class="ovc" onclick="swId('quiz')">`);
+  let pageAt = html.indexOf('<!-- ===== QUIZ CENTER ===== -->');
+  if (pageAt < 0) pageAt = html.indexOf('<div id="panel-quiz" class="tab-panel">');
+  if (navAt < 0 || tileAt < 0 || pageAt < 0) return { error: 'The manual’s layout has changed, so the new department could not be placed. Please ask for help.' };
+  const label = `${esc(meta.icon)} ${esc(meta.name)}`;
+  const nav = `  <button class="tb" onclick="sw('${key}',this)">${label}</button>\n`;
+  const tile = `    <div class="ovc" onclick="swId('${key}')"><div class="oi">${esc(meta.icon)}</div><div class="ot">${esc(meta.name)}</div><div class="os">${esc(meta.overview)}</div></div>\n`;
+  const title = meta.name.toUpperCase().replace(/-{2,}/g, '—').replace(/[<>]/g, '');
+  const page = `<!-- ===== ${title} (added through Content Updates) ===== -->\n<div id="panel-${key}" class="tab-panel">\n  ${pageHtml.trim()}\n</div>\n\n`;
+  return [
+    { start: lineStart(navAt), end: lineStart(navAt), html: nav },
+    { start: lineStart(tileAt), end: lineStart(tileAt), html: tile },
+    { start: pageAt, end: pageAt, html: page },
+  ];
+}
+
+export function buildNewDeptMessages(u) {
+  const system = [
+    'You create a NEW department (a new page) for the staff training manual of a neurology medical practice.',
+    'You get the departments that already exist, an EXAMPLE card from the manual, and NEW INFORMATION from a manager.',
+    'Organize the new information into a professional department page, like the rest of the manual.',
+    'Rules:',
+    `- Split the information into 2 to ${MAX_DEPT_CARDS - 1} cards, one topic per card (for example: overview / contacts, workflow steps, rules, forms, FAQs). Fewer cards if there is little information.`,
+    '- Build each card exactly like the example: the same outer structure, classes and kinds of boxes, lists, tables and notes.',
+    '- Each card starts with <div class="acc"> and its header is <div class="ah" onclick="tog(this)"><div class="at"><div class="si ib">(one emoji)</div>(short title)</div><span class="chev">▼</span></div>, followed by <div class="ab"> with the content.',
+    '- Use only facts from the new information. Do not invent anything.',
+    '- No onclick other than the header\'s tog(this): no checklists with tick boxes, no scripts, styles, iframes, forms or javascript: links. Inline style="" is fine. No id attributes.',
+    '- Never write patient names or any other patient information.',
+    '- Do not create a department that already exists.',
+    'Reply in exactly this form, with nothing before or after it:',
+    '<department>',
+    'name: (short department name, 1-4 words, for the sidebar)',
+    'icon: (one emoji)',
+    'heading: (the page title: the name, an em dash, and a few words on what it covers)',
+    'summary: (one or two sentences: what staff find on this page)',
+    'tags: (3 to 6 short keywords, separated by |)',
+    'overview: (3 short topics separated by " · ", for the tile on the overview page)',
+    'section: (departments, for a team or area of work; or resources, for a tool, vendor, program or reference)',
+    '</department>',
+    '<cards>',
+    '(the cards, one after the other)',
+    '</cards>',
+    '<changes>',
+    '- one short line per card: what it covers',
+    '</changes>',
+  ].join('\n');
+  const user = [
+    u.title_fixed ? `Department name (chosen by the admin — use exactly this): ${u.department}` : 'Department name: choose a fitting one.',
+    '',
+    '<existing_departments>',
+    u.scan || '(none)',
+    '</existing_departments>',
+    '',
+    '<example_card>',
+    u.example_html,
+    '</example_card>',
+    '',
+    '<new_information>',
+    u.info,
+    '</new_information>',
+  ].join('\n');
+  return [{ role: 'system', content: system }, { role: 'user', content: user }];
+}
+
+/** { meta, cards: [html], changes } from the model's reply, or null. */
+export function parseDeptReply(text) {
+  const s = String(text || '').replace(/```(?:html)?/gi, '');
+  const d = /<department>\s*([\s\S]*?)\s*<\/department>/i.exec(s);
+  const c = /<cards>\s*([\s\S]*?)\s*<\/cards>/i.exec(s);
+  if (!d || !c) return null;
+  const meta = {};
+  for (const l of d[1].split('\n')) {
+    const m = /^\s*[-*]?\s*(name|icon|heading|summary|tags|overview|section)\s*:\s*(.*)$/i.exec(l);
+    if (m) meta[m[1].toLowerCase()] = m[2].trim();
+  }
+  meta.section = String(meta.section || '').toLowerCase().includes('resource') ? 'resources' : 'departments';
+  const cards = topBoxes(c[1]);
+  const ch = /<changes>\s*([\s\S]*?)\s*<\/changes>/i.exec(s);
+  const changes = ch ? ch[1].split('\n').map((l) => l.replace(/^\s*[-*•]\s*/, '').trim()).filter(Boolean).join('\n') : '';
+  return { meta, cards, changes: changes.slice(0, 4000) };
 }
 
 /** Where a new card goes: after card `after` (or after the department's last card when null). { at, anchor } or null. */
@@ -313,7 +516,8 @@ export function buildNewCardMessages(u) {
   const titles = [...String(u.scan || '').matchAll(/^\[card \d+\] (.*)$/gm)].map((m) => '- ' + m[1]).join('\n');
   const user = [
     `Department: ${u.department}`,
-    u.card_title && u.card_title !== 'New card' ? `Suggested title: ${u.card_title}` : '',
+    u.title_fixed ? `Title (chosen by the admin — use exactly this): ${u.card_title}`
+      : u.card_title && u.card_title !== 'New card' ? `Suggested title: ${u.card_title}` : '',
     u.note ? `Why a new card: ${u.note}` : '',
     '',
     '<existing_cards>',
