@@ -191,8 +191,43 @@ export function checkSection(oldHtml, newHtml) {
   }
   if (/javascript\s*:/i.test(s) && !/javascript\s*:/i.test(oldHtml)) problems.push('The new version contains a javascript: link.');
   if (/<style\b/i.test(s) && !/<style\b/i.test(oldHtml)) problems.push('The new version adds styles that were not in the card.');
+  // only the manual's own building blocks (see STYLE_GUIDE), so new parts look like the rest of the manual
+  const had = classesOf(oldHtml);
+  const unknown = [...classesOf(s)].filter((c) => !DESIGN_CLASSES.has(c) && !had.has(c));
+  if (unknown.length) problems.push(`The new version uses design classes the manual does not have (${unknown.slice(0, 5).join(', ')}).`);
+  if (/<pre\b/i.test(s) && !/<pre\b/i.test(oldHtml)) problems.push('The new version uses <pre>; sample notes go in a <div class="tpl"> box.');
   return problems;
 }
+
+function classesOf(html) {
+  const out = new Set();
+  for (const m of String(html).matchAll(/\sclass\s*=\s*"([^"]*)"/gi)) for (const c of m[1].split(/\s+/)) if (c) out.add(c);
+  return out;
+}
+
+// The classes of the manual's card design (index.html's CSS) that the AI may use.
+const DESIGN_CLASSES = new Set([
+  'acc', 'ah', 'at', 'si', 'ib', 'ig', 'io', 'ir', 'ip', 'it', 'iy', 'chev', 'ab', 'open', 'badge', 'bc', 'bw', 'bi',
+  'sub', 'sub-title', 'cl', 'st', 'al', 'al-icon', 'ai', 'aw', 'ac', 'as', 'tpl', 'two', 'three', 'ic', 'prob', 'exp', 'tp',
+  'div', 'tbl-wrap', 'tbl',
+]);
+
+/** How to build a card the way the rest of the manual is built (given to the AI with every card it writes). */
+export const STYLE_GUIDE = [
+  'HTML building blocks of this manual. Use ONLY these classes — no other class names, no <pre>, no <h1>–<h4>:',
+  '- Card: <div class="acc"> + header <div class="ah" onclick="tog(this)"><div class="at"><div class="si ib">(one emoji)</div>(title)</div><span class="chev">▼</span></div> + body <div class="ab"> … </div> + </div>.',
+  '  Icon box colours: si ib (blue), ig (green), io (orange), ir (red), ip (purple), it (teal), iy (yellow). Optional badge after the title: <span class="badge bc">Critical</span> (bw = Important, bi = Info).',
+  '- Section inside a card: <div class="sub"><div class="sub-title">Section title</div> … </div>',
+  '- Bullet list: <ul class="cl"><li>…</li></ul>',
+  '- Numbered steps: <ol class="st"><li><strong>Open the correct portal</strong> — short text</li></ol>. The numbers are drawn automatically: never write "Step 1" yourself.',
+  '  A step with details: <li><strong>Check coverage</strong><ul class="cl"><li>detail</li><li>detail</li></ul></li>',
+  '- Boxes side by side: <div class="two"><div class="ic"><h5>Box title</h5><ul class="cl"><li>…</li></ul></div><div class="ic">…</div></div> (class="three" for three boxes).',
+  '- Notes: <div class="al ai"><span class="al-icon">ℹ️</span><span>information</span></div>; al aw = warning (⚠️), al ac = critical or not allowed (🚫), al as = done right / allowed (✅).',
+  '- Callouts: <div class="prob"><strong>Problem</strong>text</div>, <div class="exp"><strong>Why it matters</strong>text</div>, <div class="tp"><strong>Tip</strong>text</div>.',
+  '- Table: <div class="tbl-wrap"><table class="tbl"><thead><tr><th>…</th></tr></thead><tbody><tr><td>…</td></tr></tbody></table></div>',
+  '- Sample note or text to copy: <div class="tpl"><strong>Sample note</strong>first line<br>second line</div>',
+  '- Use <strong> for key words. Avoid inline style="". Keep sentences short and clear, written for staff.',
+].join('\n');
 
 // A new card may only use the click action every card header has (open / close the card).
 const NEW_CARD_ACTIONS = '<div class="ah" onclick="tog(this)">';
@@ -268,6 +303,17 @@ function firstIcon(text) {
   return '📘';
 }
 
+/** The overview tile's line: whole topics ("A · B · C") that fit in 90 characters, never cut in the middle. */
+function topics(text) {
+  let out = '';
+  for (const t of String(text || '').split(/\s*[·•|]\s*/).map((x) => x.replace(/\s+/g, ' ').trim()).filter(Boolean)) {
+    const next = out ? `${out} · ${t}` : t;
+    if (next.length > 90) break;
+    out = next;
+  }
+  return out || String(text || '').replace(/\s+/g, ' ').trim().slice(0, 90);
+}
+
 /** The department's details, cleaned: { name, icon, heading, summary, tags: [], overview, section }. */
 export function cleanDeptMeta(m, fixedName) {
   const line = (v, n) => String(v || '').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -285,7 +331,7 @@ export function cleanDeptMeta(m, fixedName) {
     heading,
     summary: line(m?.summary, 400),
     tags,
-    overview: line(m?.overview, 80) || tags.slice(0, 3).join(' · '),
+    overview: topics(m?.overview) || tags.slice(0, 3).join(' · '),
     section: m?.section === 'resources' ? 'resources' : 'departments',
   };
 }
@@ -369,12 +415,14 @@ export function buildNewDeptMessages(u) {
     'Organize the new information into a professional department page, like the rest of the manual.',
     'Rules:',
     `- Split the information into 2 to ${MAX_DEPT_CARDS - 1} cards, one topic per card (for example: overview / contacts, workflow steps, rules, forms, FAQs). Fewer cards if there is little information.`,
-    '- Build each card exactly like the example: the same outer structure, classes and kinds of boxes, lists, tables and notes.',
-    '- Each card starts with <div class="acc"> and its header is <div class="ah" onclick="tog(this)"><div class="at"><div class="si ib">(one emoji)</div>(short title)</div><span class="chev">▼</span></div>, followed by <div class="ab"> with the content.',
+    '- Build each card like the example card and with the building blocks below: pick the block that fits each piece of information (steps → numbered steps, comparisons → table, warnings → notes, sample text → sample note). Give each card a fitting icon and icon colour.',
     '- Use only facts from the new information. Do not invent anything.',
-    '- No onclick other than the header\'s tog(this): no checklists with tick boxes, no scripts, styles, iframes, forms or javascript: links. Inline style="" is fine. No id attributes.',
+    '- No onclick other than the header\'s tog(this): no checklists with tick boxes, no scripts, styles, iframes, forms or javascript: links. No id attributes.',
     '- Never write patient names or any other patient information.',
     '- Do not create a department that already exists.',
+    '',
+    STYLE_GUIDE,
+    '',
     'Reply in exactly this form, with nothing before or after it:',
     '<department>',
     'name: (short department name, 1-4 words, for the sidebar)',
@@ -459,6 +507,9 @@ export function buildContentMessages(u) {
     '- Use only facts from the new information. Do not invent anything.',
     '- Do not add scripts, styles, onclick or other event attributes, iframes, forms or javascript: links.',
     '- Never write patient names or any other patient information into the card.',
+    '- When you add something new, build it like the rest of the card, using these building blocks of the manual:',
+    STYLE_GUIDE,
+    '',
     'Reply in exactly this form, with nothing before or after it:',
     '<updated_card>',
     '(the complete card HTML, starting with <div class="acc")',
@@ -498,13 +549,14 @@ export function buildNewCardMessages(u) {
     'You get an EXAMPLE card of the same department, the titles of the cards that already exist, and NEW INFORMATION from a manager.',
     'Write a new card that teaches the new information clearly to the staff.',
     'Rules:',
-    '- Build it exactly like the example: the same outer structure, the same classes and the same kinds of boxes, lists, tables and notes.',
-    '- The card starts with <div class="acc"> and its header is <div class="ah" onclick="tog(this)"><div class="at"><div class="si ib">(one emoji)</div>(short title)</div><span class="chev">▼</span></div>, followed by <div class="ab"> with the content.',
+    '- Build it like the example card and with the building blocks below: pick the block that fits each piece of information (steps → numbered steps, comparisons → table, warnings → notes, sample text → sample note).',
     '- Give it a short, clear title that is not the same as an existing card.',
     '- Use only facts from the new information. Do not invent anything. Keep the staff\'s wording where it is clear.',
-    '- No onclick other than the header\'s tog(this): no checklists with tick boxes, no scripts, styles, iframes, forms or javascript: links. Inline style="" is fine.',
-    '- No id attributes.',
+    '- No onclick other than the header\'s tog(this): no checklists with tick boxes, no scripts, styles, iframes, forms or javascript: links. No id attributes.',
     '- Never write patient names or any other patient information into the card.',
+    '',
+    STYLE_GUIDE,
+    '',
     'Reply in exactly this form, with nothing before or after it:',
     '<new_card>',
     '(the complete card HTML, starting with <div class="acc">)',

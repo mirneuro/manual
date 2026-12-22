@@ -55,6 +55,18 @@ ul.cl li::before{content:'•';position:absolute;left:8px;color:var(--accent);fo
 ol.st{list-style:none;counter-reset:s;}
 ol.st li{counter-increment:s;padding:8px 0 8px 40px;position:relative;border-bottom:1px solid #f8fafc;font-size:14.5px;}
 ol.st li:last-child{border-bottom:none;}
+/* a step with its own bullet list: the inner items are bullets, not more numbered steps */
+ol.st li li{counter-increment:none;padding:4px 0 4px 22px;border-bottom:none;font-size:14px;}
+ol.st li li::before{content:'•';top:4px;left:6px;width:auto;height:auto;background:none;color:var(--accent);border-radius:0;display:block;font-size:14.5px;line-height:inherit;}
+ol.st li > ul.cl{margin-top:4px;}
+/* tables in cards */
+.tbl-wrap{overflow-x:auto;margin:10px 0 14px;border:1px solid #e2e8f0;border-radius:8px;}
+table.tbl{width:100%;border-collapse:collapse;font-size:13.5px;}
+table.tbl th{background:#f0f4f8;padding:9px 12px;text-align:left;font-weight:700;color:var(--primary);border-bottom:2px solid #e2e8f0;}
+table.tbl td{padding:8px 12px;border-bottom:1px solid #f0f4f8;vertical-align:top;}
+table.tbl tr:last-child td{border-bottom:none;}
+table.tbl td:first-child{min-width:110px;}
+table.tbl tbody tr:nth-child(even) td{background:#fafbfc;}
 ol.st li::before{content:counter(s);position:absolute;left:8px;top:9px;width:22px;height:22px;background:var(--primary);color:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;line-height:22px;text-align:center;}
 .al{border-radius:8px;padding:12px 15px;margin:11px 0;font-size:14px;display:flex;gap:10px;align-items:flex-start;}
 .al-icon{font-size:15px;flex-shrink:0;margin-top:1px;}
@@ -22736,7 +22748,7 @@ function cuRenderUpdate(u){
   if(u.status==='no_change'&&!parts.some(function(p){return p.card_title;})){
     h+='<div class="qb-check ok">✓ <strong>Nothing needs to change.</strong> '+qbEsc(u.note||'The manual already contains this information.')+'</div>'+
       '<div class="qb-sub" style="margin-top:8px">Think something should change? Put the information back in the form, choose the card yourself, and send it again.</div>'+
-      '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="qb-btn qb-btn-sec" onclick="cuRetry('+u.id+')">↺ Put the information back in the form</button></div>'+cuSentInfo(u);
+      '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">'+'<button class="qb-btn qb-btn-sec" onclick="cuAgain('+u.id+')">↻ Send to AI again</button>'+'<button class="qb-btn qb-btn-sec" onclick="cuRetry('+u.id+')">↺ Put the information back in the form</button></div>'+cuSentInfo(u);
     return h;
   }
   const shown=parts.filter(function(p){return p.card_title;});
@@ -22744,11 +22756,13 @@ function cuRenderUpdate(u){
   if(u.status==='applied')h+='<div class="qb-check ok">✓ Published '+cuWhen(u.decided_at)+(u.decided_by_name?' by '+qbEsc(u.decided_by_name):'')+'. The live site shows it about 1–2 minutes after publishing.</div>'+
     '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px"><span class="qb-sub">Changed your mind? Take it off the site — it comes back here for review.</span>'+
     '<button class="qb-btn qb-btn-gray" id="cu-unpub" onclick="cuUnpublish('+u.id+')">↩ Unpublish</button></div>';
-  if(u.status==='rejected')h+='<div class="qb-check" style="background:#f1f5f9">Discarded'+(u.decided_by_name?' by '+qbEsc(u.decided_by_name):'')+' — nothing on the site was changed.</div>';
+  if(u.status==='rejected')h+='<div class="qb-check" style="background:#f1f5f9">Discarded'+(u.decided_by_name?' by '+qbEsc(u.decided_by_name):'')+' — nothing on the site was changed.</div>'+
+    '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">'+'<button class="qb-btn qb-btn-sec" onclick="cuAgain('+u.id+')">↻ Send to AI again</button>'+'</div>';
   if(u.status==='failed')h+='<div class="qb-check bad">✗ The AI could not finish this update.</div>'+
-    '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="qb-btn" onclick="cuRetry('+u.id+')">↺ Put the information back in the form</button>'+
+    '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">'+'<button class="qb-btn" onclick="cuAgain('+u.id+')">↻ Send to AI again</button>'+'<button class="qb-btn qb-btn-sec" onclick="cuRetry('+u.id+')">↺ Put the information back in the form</button>'+
     '<button class="qb-btn qb-btn-gray" onclick="cuReject('+u.id+')">Discard</button></div>';
-  if(u.status==='no_change')h+='<div class="qb-check ok">✓ <strong>Nothing needs to change</strong> — the card already says this.</div>';
+  if(u.status==='no_change')h+='<div class="qb-check ok">✓ <strong>Nothing needs to change</strong> — the card already says this.</div>'+
+    '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">'+'<button class="qb-btn qb-btn-sec" onclick="cuAgain('+u.id+')">↻ Send to AI again</button>'+'</div>';
   if(u.status==='ready'){
     h+='<div class="qb-check warn">👀 <strong>Check the changes below.</strong> The AI can make mistakes — make sure nothing important was removed or changed by accident. Nothing changes on the site until you approve.</div>';
     if(shown.length>1)h+='<div class="qb-check" style="background:#f0f9ff;color:#0c4a6e;margin-top:6px">The new information belongs in <strong>'+shown.length+' cards</strong>'+(function(n){return n?' (including '+(n>1?n+' new ones':'a new one')+')':'';})(shown.filter(function(p){return p.new_card;}).length)+'. They are all below and are published together with one click'+(ready.length>1?' — untick a card to leave it out':'')+'.</div>';
@@ -22757,6 +22771,7 @@ function cuRenderUpdate(u){
   h+=cuSentInfo(u);
   if(u.status==='ready'){
     h+='<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;flex-wrap:wrap">'+
+      '<button class="qb-btn qb-btn-sec" onclick="cuAgain('+u.id+')">↻ Send to AI again</button>'+
       '<button class="qb-btn qb-btn-gray" onclick="cuReject('+u.id+')">✗ Discard</button>'+
       '<button class="qb-btn qb-btn-green" id="cu-apply" onclick="cuApply('+u.id+')">✓ Approve &amp; publish</button></div>';
   }
@@ -22784,6 +22799,15 @@ async function cuApply(id){
     if(done.panel){await siteAlert('Published. The new department appears in the sidebar and on the Overview page in about 1–2 minutes — reload the page then to see it.',{title:'Done'});cuLoad();cuOpen(id,true);return;}
     await siteAlert('Published. The live site will show the new version in about 1–2 minutes — reload the page then to see it.',{title:'Done'});
   }catch(e){await siteAlert(e.message,{title:'Not published'});}
+  cuLoad();cuOpen(id,true);
+}
+// Send to AI again: the AI makes the request again from the same information; the current result is replaced.
+async function cuAgain(id){
+  if(!await siteConfirm('The AI makes this again from the same information, with the manual as it is now. What it made before is replaced by the new result. Nothing on the site changes until you approve.',{title:'Send to AI again',ok:'↻ Send to AI again',cancel:'Keep this result'}))return;
+  try{
+    await cuApi('POST','/api/content?action=again&id='+id,{});
+    cuPollUntil=0;
+  }catch(e){await siteAlert(e.message,{title:'Not sent'});}
   cuLoad();cuOpen(id,true);
 }
 async function cuUnpublish(id){
