@@ -1,6 +1,6 @@
 // AI work through a job queue: quiz generation (kind 'quiz') and content updates of the manual (kind 'content'
 // rewrites one card; kind 'newcard' writes a new card; kind 'newdept' writes a new department; kind 'route' first picks the cards when the admin did not
-// choose one, and may propose new cards; see api/content.js —
+// choose one, and may propose new cards; see api/content.js — and the chatbot's answers (kind 'chat', api/chat.js) —
 // the result waits for an admin's approval there).
 //
 // The AI model (Ollama on the practice's Mac mini) is never reachable from the internet. Instead a small
@@ -36,6 +36,7 @@ import {
   buildNewCardMessages, checkNewCard, cardTitle, exampleCard, setCardTitle,
   buildNewDeptMessages, parseDeptReply, cleanDeptMeta, deptPage, checkNewDept, readSource, findSection, sha, MAX_CARD_CHARS,
 } from './_content.js';
+import { buildChatMessages, cleanAnswer } from './_manual-search.js';
 
 const MIN_COUNT = 3;
 const MAX_COUNT = 40; // room for a bigger bank, so each attempt can draw a different set
@@ -91,23 +92,32 @@ function parseReply(text) {
 async function claim(res) {
   if (await isMarkedIdle()) return res.status(200).json({ job: null });
 
+  // Chat questions nobody is waiting for any more (the page gives up after a few minutes)
+  await pool.query(
+    `WITH old AS (UPDATE ai_jobs SET status = 'cancelled', finished_at = now(), updated_at = now()
+                   WHERE kind = 'chat' AND status = 'queued' AND created_at < now() - interval '10 minutes' RETURNING chat_id)
+     UPDATE chat_questions SET status = 'cancelled' WHERE id IN (SELECT chat_id FROM old) AND status = 'pending'`
+  );
   // Jobs whose worker vanished: fail them after MAX_ATTEMPTS, otherwise they are picked up again below.
   const stale = await pool.query(
     `UPDATE ai_jobs SET status = 'failed', error = 'The AI worker stopped before finishing.', finished_at = now(), updated_at = now()
       WHERE status = 'working' AND started_at < now() - interval '${STALE_MINUTES} minutes' AND attempts >= $1
-      RETURNING update_id`,
+      RETURNING update_id, chat_id`,
     [MAX_ATTEMPTS]
   );
-  for (const r of stale.rows) if (r.update_id) await contentFailed(r.update_id, 'The AI worker stopped before finishing.');
+  for (const r of stale.rows) {
+    if (r.update_id) await contentFailed(r.update_id, 'The AI worker stopped before finishing.');
+    if (r.chat_id) await chatFailed(r.chat_id, 'The AI worker stopped before finishing.');
+  }
   // (prev_error: why the last try was refused, so the AI can avoid it this time)
   const { rows } = await pool.query(
     `WITH c AS (
        SELECT id, error FROM ai_jobs
         WHERE status = 'queued' OR (status = 'working' AND started_at < now() - interval '${STALE_MINUTES} minutes')
-        ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED)
+        ORDER BY (kind = 'chat') DESC, id LIMIT 1 FOR UPDATE SKIP LOCKED)  -- someone is waiting for a chat answer: first
      UPDATE ai_jobs j SET status = 'working', attempts = j.attempts + 1, started_at = now(), error = '', updated_at = now()
        FROM c WHERE j.id = c.id
-     RETURNING j.id, j.material_id, j.count, j.kind, j.update_id, j.attempts, c.error AS prev_error`
+     RETURNING j.id, j.material_id, j.count, j.kind, j.update_id, j.chat_id, j.attempts, c.error AS prev_error`
   );
   const job = rows[0];
   if (!job) {
@@ -149,6 +159,24 @@ async function claim(res) {
           reasoning_effort: 'low', // mostly copying the card; little reasoning needed, and much faster
           messages: withRetryNote(buildContentMessages(upd), job),
           temperature: 0.1,
+        },
+      },
+    });
+  }
+  if (job.kind === 'chat') {
+    const c = await pool.query('SELECT question, history, sources FROM chat_questions WHERE id = $1', [job.chat_id]);
+    if (!c.rows.length) { await pool.query(`UPDATE ai_jobs SET status = 'cancelled', finished_at = now() WHERE id = $1`, [job.id]); return res.status(200).json({ job: null }); }
+    const q = c.rows[0];
+    return res.status(200).json({
+      job: {
+        id: job.id,
+        material_title: 'Chat: ' + q.question.slice(0, 60),
+        truncated: false,
+        request: {
+          model: cfg.model,
+          reasoning_effort: 'low', // someone is waiting: answer fast
+          messages: buildChatMessages({ question: q.question, history: q.history, sources: JSON.parse(q.sources || '[]') }),
+          temperature: 0.2,
         },
       },
     });
@@ -206,11 +234,12 @@ async function claim(res) {
 async function complete(req, res, id) {
   const body = parseBody(req);
   if (!body || typeof body.reply !== 'string') return res.status(400).json({ error: 'reply (text) is required.' });
-  const k = await pool.query('SELECT kind, update_id FROM ai_jobs WHERE id = $1', [id]);
+  const k = await pool.query('SELECT kind, update_id, chat_id FROM ai_jobs WHERE id = $1', [id]);
   if (k.rows[0]?.kind === 'content') return completeContent(res, id, k.rows[0].update_id, body.reply);
   if (k.rows[0]?.kind === 'route') return completeRoute(res, id, k.rows[0].update_id, body.reply);
   if (k.rows[0]?.kind === 'newcard') return completeNewCard(res, id, k.rows[0].update_id, body.reply);
   if (k.rows[0]?.kind === 'newdept') return completeNewDept(res, id, k.rows[0].update_id, body.reply);
+  if (k.rows[0]?.kind === 'chat') return completeChat(res, id, k.rows[0].chat_id, body.reply);
   const { rows } = await pool.query(
     `SELECT j.id, j.status, j.count, m.id AS material_id, m.title, m.department, length(m.content) AS chars
        FROM ai_jobs j JOIN training_materials m ON m.id = j.material_id WHERE j.id = $1`, [id]
@@ -305,6 +334,29 @@ async function completeContent(res, id, updateId, reply) {
   } finally {
     client.release();
   }
+}
+
+// ── Chat ──
+async function chatFailed(chatId, message) {
+  await pool.query(
+    `UPDATE chat_questions SET status = 'failed', error = $2 WHERE id = $1 AND status = 'pending'`, [chatId, cleanLine(message, 300)]
+  );
+}
+
+async function completeChat(res, id, chatId, reply) {
+  const c = await pool.query('SELECT sources FROM chat_questions WHERE id = $1', [chatId]);
+  if (!c.rows.length) return res.status(404).json({ error: 'Question not found.' });
+  const answer = cleanAnswer(reply, JSON.parse(c.rows[0].sources || '[]').length);
+  if (!answer) return fail(res, id, 'The AI gave an empty answer.');
+  const job = await pool.query(
+    `UPDATE ai_jobs SET status = 'done', finished_at = now(), updated_at = now() WHERE id = $1 AND status = 'working'`, [id]
+  );
+  if (!job.rowCount) return res.status(409).json({ error: 'Job was cancelled.' });
+  await pool.query(
+    `UPDATE chat_questions SET status = 'answered', answer = $2, error = '', answered_at = now() WHERE id = $1 AND status = 'pending'`,
+    [chatId, answer]
+  );
+  return res.status(200).json({ status: 'answered', chat_id: chatId });
 }
 
 async function completeNewCard(res, id, updateId, reply) {
@@ -478,12 +530,13 @@ async function fail(res, id, message) {
     `UPDATE ai_jobs
         SET status = CASE WHEN attempts < $3 THEN 'queued' ELSE 'failed' END,
             error = $2, finished_at = CASE WHEN attempts < $3 THEN NULL ELSE now() END, updated_at = now()
-      WHERE id = $1 AND status = 'working' RETURNING status, update_id`,
+      WHERE id = $1 AND status = 'working' RETURNING status, update_id, chat_id`,
     [id, msg, MAX_ATTEMPTS]
   );
   if (!rows.length) return res.status(409).json({ error: 'Job is not running.' });
   if (rows[0].status === 'queued') await clearIdle();
   else if (rows[0].update_id) await contentFailed(rows[0].update_id, msg);
+  else if (rows[0].chat_id) await chatFailed(rows[0].chat_id, msg);
   return res.status(200).json({ status: rows[0].status });
 }
 

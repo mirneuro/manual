@@ -173,7 +173,23 @@ export function ensureSchema() {
       -- { name, icon, heading, summary, tags, overview, section } for its sidebar button, overview tile and header
       ALTER TABLE content_updates ADD COLUMN IF NOT EXISTS title_fixed BOOLEAN NOT NULL DEFAULT false;
       ALTER TABLE content_updates ADD COLUMN IF NOT EXISTS new_dept BOOLEAN NOT NULL DEFAULT false;
-      ALTER TABLE content_updates ADD COLUMN IF NOT EXISTS dept_meta TEXT NOT NULL DEFAULT '';`).catch((err) => { schemaReady = null; throw err; });
+      ALTER TABLE content_updates ADD COLUMN IF NOT EXISTS dept_meta TEXT NOT NULL DEFAULT '';
+      -- the "Ask the Manual" chatbot (api/chat.js): one row per question; the AI answers it as job kind 'chat'.
+      -- sources = the manual pieces sent with it (JSON); kept 30 days
+      CREATE TABLE IF NOT EXISTS chat_questions (
+        id          BIGSERIAL PRIMARY KEY,
+        user_id     BIGINT      REFERENCES users(id) ON DELETE CASCADE,
+        question    TEXT        NOT NULL,
+        history     TEXT        NOT NULL DEFAULT '',
+        sources     TEXT        NOT NULL DEFAULT '[]',
+        answer      TEXT        NOT NULL DEFAULT '',
+        status      TEXT        NOT NULL DEFAULT 'pending', -- pending, answered, failed, cancelled
+        error       TEXT        NOT NULL DEFAULT '',
+        created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+        answered_at TIMESTAMPTZ
+      );
+      CREATE INDEX IF NOT EXISTS chat_questions_user_idx ON chat_questions (user_id, created_at);
+      ALTER TABLE ai_jobs ADD COLUMN IF NOT EXISTS chat_id BIGINT REFERENCES chat_questions(id) ON DELETE CASCADE;`).catch((err) => { schemaReady = null; throw err; });
   }
   return schemaReady;
 }

@@ -6,7 +6,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 
 // Admin and tool tabs: not offered for content updates.
-const SKIP_PANELS = new Set(['quiz', 'myresults', 'results', 'quizbuilder', 'users', 'contentupd']);
+export const SKIP_PANELS = new Set(['quiz', 'myresults', 'results', 'quizbuilder', 'users', 'contentupd']);
 
 // ── Where index.html is read from and written to ──────────────────────────────
 // Live: the GitHub repository (GITHUB_TOKEN with write access to its contents; GITHUB_REPO, default
@@ -106,7 +106,7 @@ function plain(html) {
 }
 
 /** Every <div> in the file with its start, end (after its closing tag) and opening tag, in document order. */
-function divs(html) {
+export function divs(html) {
   const out = [];
   const stack = [];
   TAG_RE.lastIndex = 0;
@@ -126,8 +126,8 @@ function divs(html) {
   return out;
 }
 
-const attr = (tag, name) => (new RegExp(`\\s${name}="([^"]*)"`, 'i').exec(tag) || [])[1] || '';
-const hasClass = (tag, c) => attr(tag, 'class').split(/\s+/).includes(c);
+export const attr = (tag, name) => (new RegExp(`\\s${name}="([^"]*)"`, 'i').exec(tag) || [])[1] || '';
+export const hasClass = (tag, c) => attr(tag, 'class').split(/\s+/).includes(c);
 
 /**
  * Departments and their cards: [{ panel, title, cards: [{ index, title, chars }] }].

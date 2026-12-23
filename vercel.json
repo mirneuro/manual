@@ -1,4 +1,7 @@
 {
+  "functions": {
+    "api/chat.js": { "includeFiles": "index.html" }
+  },
   "headers": [
     {
       "source": "/(.*)",
