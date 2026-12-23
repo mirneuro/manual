@@ -294,8 +294,7 @@ body:not(.is-admin) .att-no-retake{display:none!important;}
 .exam-ended-note{background:#fee2e2;border:1.5px solid #fca5a5;color:#7f1d1d;border-radius:10px;padding:12px 16px;margin:0 0 14px;font-size:14px;line-height:1.5;}
 @media print{body.exam-active *{display:none!important;}}
 /* ── Easier navigation ── */
-.beta-short{display:none;}
-.tab-nav{position:sticky;top:var(--beta-h,38px);z-index:900;box-shadow:0 2px 8px rgba(0,0,0,.12);}
+.tab-nav{position:sticky;top:var(--beta-h,0px);z-index:900;box-shadow:0 2px 8px rgba(0,0,0,.12);}
 .panel-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:-4px 0 14px;}
 .panel-tools button{background:#fff;border:1.5px solid var(--border);border-radius:99px;padding:6px 14px;font-size:13px;font-weight:600;color:var(--primary);cursor:pointer;}
 .panel-tools button:hover{border-color:var(--accent);background:#f0f9ff;}
@@ -360,8 +359,6 @@ body.exam-active #chat-fab,body.exam-active #chat-box{display:none!important;}
 .search-hint{font-size:11px;opacity:.6;margin-top:4px;}
 #clr{white-space:nowrap;}
 @media(max-width:700px){
-  .beta-short{display:inline;}.beta-long{display:none;}
-  #beta-bar{padding:6px 10px!important;font-size:12px!important;}
   header{padding:14px 16px;}
   header h1{font-size:1.15rem;}
   header p,.search-hint{display:none;}
@@ -375,12 +372,12 @@ body.exam-active #chat-fab,body.exam-active #chat-box{display:none!important;}
 }
 /* ── Layout: fixed header + left sidebar menu ── */
 :root{--side-w:250px;}
-header{position:sticky;top:var(--beta-h,38px);z-index:960;padding:12px 26px;}
+header{position:sticky;top:var(--beta-h,0px);z-index:960;padding:12px 26px;}
 header .brand{flex:1;min-width:200px;}
 #nav-menu{display:none;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);color:#fff;font-size:20px;line-height:1;
   width:42px;height:42px;border-radius:9px;cursor:pointer;flex-shrink:0;}
 #nav-menu:hover{background:rgba(255,255,255,.22);}
-.tab-nav{position:fixed;top:calc(var(--beta-h,38px) + var(--head-h,80px));left:0;bottom:0;width:var(--side-w);z-index:940;
+.tab-nav{position:fixed;top:calc(var(--beta-h,0px) + var(--head-h,80px));left:0;bottom:0;width:var(--side-w);z-index:940;
   flex-direction:column;gap:1px;padding:10px 10px 24px;overflow-x:hidden;overflow-y:auto;background:#0f2f52;box-shadow:2px 0 10px rgba(0,0,0,.12);
   scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.25) transparent;}
 .tab-nav::-webkit-scrollbar{width:6px;height:auto;}
@@ -395,7 +392,7 @@ body:not(.is-admin) .nav-sec.admin-sec{display:none;}
 #side-nav #auth-bar{color:#fff;padding:6px 10px 14px;margin-bottom:4px;border-bottom:1px solid rgba(255,255,255,.14);}
 .content{max-width:none;margin:0;padding:26px 32px 70px calc(var(--side-w) + 32px);}
 .content > *{max-width:1120px;margin-left:auto;margin-right:auto;}
-html{scroll-padding-top:calc(var(--beta-h,38px) + var(--head-h,80px) + 12px);}
+html{scroll-padding-top:calc(var(--beta-h,0px) + var(--head-h,80px) + 12px);}
 body.exam-active .tab-nav,body.exam-active #nav-scrim{display:none!important;}
 @media print{.tab-nav,#nav-menu,#nav-scrim{display:none!important;}.content{padding-left:20px;}header{position:static;}}
 @media(max-width:900px){
@@ -463,11 +460,6 @@ body:not(.is-admin) .ovc[onclick*="'results'"],body:not(.is-admin) .ovc[onclick*
 </style>
 </head>
 <body>
-<div id="beta-bar" style="background:#92400e;color:#fef3c7;text-align:center;padding:9px 16px;font-size:13px;font-weight:600;letter-spacing:.2px;position:sticky;top:0;z-index:9999;display:flex;align-items:center;justify-content:center;gap:10px">
-  <span style="background:#fef3c7;color:#92400e;border-radius:4px;padding:2px 8px;font-size:11px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;flex-shrink:0">β BETA</span>
-  <span class="beta-short">Beta version — check official policy; report issues to your supervisor.</span>
-  <span class="beta-long">This manual is a <strong>Beta Version</strong> — content is actively being developed and may contain errors, omissions, or outdated information. Do not use as a substitute for official policy or clinical judgment. Report any issues to your supervisor.</span>
-</div>
 <header>
   <button id="nav-menu" type="button" aria-label="Open menu" aria-controls="side-nav" onclick="navDrawer()">☰</button>
   <div class="brand"><h1>🧠 Mir Neurology & Spine Center</h1><p>Comprehensive Segment-Wise Staff Training & Operations Manual</p></div>
@@ -23367,7 +23359,7 @@ window.addEventListener('popstate',navOpenFromHash);
 function navSetBetaH(){
   navPlaceAuth();
   const b=document.getElementById('beta-bar'),hd=document.querySelector('body > header'),r=document.documentElement.style;
-  if(b)r.setProperty('--beta-h',b.offsetHeight+'px');
+  r.setProperty('--beta-h',(b?b.offsetHeight:0)+'px');
   if(hd)r.setProperty('--head-h',hd.offsetHeight+'px');
 }
 // Small screens: the name / Change password / Sign out go to the top of the slide-in menu, so the fixed header stays short.
