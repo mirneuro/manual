@@ -1,6 +1,6 @@
 // AI work through a job queue: quiz generation (kind 'quiz') and content updates of the manual (kind 'content'
 // rewrites one card; kind 'newcard' writes a new card; kind 'newdept' writes a new department; kind 'route' first picks the cards when the admin did not
-// choose one, and may propose new cards; see api/content.js — and the chatbot's answers (kind 'chat', api/chat.js) —
+// choose one, and may propose new cards; see api/content.js; and the chatbot's answers (kind 'chat', api/chat.js);
 // the result waits for an admin's approval there).
 //
 // The AI model (Ollama on the practice's Mac mini) is never reachable from the internet. Instead a small
@@ -37,6 +37,7 @@ import {
   buildNewDeptMessages, parseDeptReply, cleanDeptMeta, deptPage, checkNewDept, readSource, findSection, sha, MAX_CARD_CHARS,
 } from './_content.js';
 import { buildChatMessages, cleanAnswer } from './_manual-search.js';
+import { undashText } from './_undash.js';
 
 const MIN_COUNT = 3;
 const MAX_COUNT = 40; // room for a bigger bank, so each attempt can draw a different set
@@ -252,7 +253,7 @@ async function complete(req, res, id) {
   const questions = [];
   let skipped = 0;
   for (const item of (list || []).slice(0, MAX_COUNT)) {
-    const v = validateQuestions([item]);
+    const v = validateQuestions([noDashes(item)]);
     if (v.error) skipped++; else questions.push(v.questions[0]);
   }
   if (!questions.length) {
@@ -270,7 +271,7 @@ async function complete(req, res, id) {
     const ins = await client.query(
       `INSERT INTO quizzes (title, department, description, material_id, questions, status, source)
        VALUES ($1, $2, $3, $4, $5::jsonb, 'draft', 'ai') RETURNING id`,
-      [cleanLine(`${job.title} — AI Quiz`, 200), job.department, description, job.material_id, JSON.stringify(questions)]
+      [cleanLine(`${job.title}: AI Quiz`, 200), job.department, description, job.material_id, JSON.stringify(questions)]
     );
     const upd = await client.query(
       `UPDATE ai_jobs SET status = 'done', quiz_id = $2, error = $3, finished_at = now(), updated_at = now()
@@ -301,6 +302,14 @@ async function contentFailed(updateId, message) {
     `UPDATE content_updates SET status = 'failed', error = $2, updated_at = now() WHERE id = $1 AND status = 'pending'`,
     [updateId, cleanLine(message, 500)]
   );
+}
+
+/** A quiz question from the AI with its long dashes turned into normal punctuation. */
+function noDashes(x) {
+  if (typeof x === 'string') return undashText(x);
+  if (Array.isArray(x)) return x.map(noDashes);
+  if (x && typeof x === 'object') return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, noDashes(v)]));
+  return x;
 }
 
 async function completeContent(res, id, updateId, reply) {
@@ -448,7 +457,7 @@ async function completeRoute(res, id, updateId, reply) {
     if (!shown.has(c.index)) continue;
     const card = findSection(html, req.panel, c.index);
     if (!card || card.title !== shown.get(c.index)) { skipped.push(`“${shown.get(c.index)}” (the manual changed meanwhile)`); continue; }
-    if (card.html.length > MAX_CARD_CHARS) { skipped.push(`“${card.title}” (too big for the AI — update it by hand)`); continue; }
+    if (card.html.length > MAX_CARD_CHARS) { skipped.push(`“${card.title}” (too big for the AI, update it by hand)`); continue; }
     picked.push({ ...c, card });
   }
   const note = [parsed.note, skipped.length ? 'Not updated: ' + skipped.join('; ') + '.' : ''].filter(Boolean).join(' ');
@@ -485,7 +494,7 @@ async function completeRoute(res, id, updateId, reply) {
     } else {
       for (let i = 0; i < items.length; i++) {
         const p = items[i];
-        const why = cleanText([p.why, i === 0 ? note : ''].filter(Boolean).join(' — '), 2000);
+        const why = cleanText([p.why, i === 0 ? note : ''].filter(Boolean).map((t) => String(t).trim().replace(/([^.!?])$/, '$1.')).join(' '), 2000);
         const row = p.type === 'content'
           ? { index: p.index, title: cleanLine(p.card.title, 300), old: p.card.html, hash: sha(p.card.html), isNew: false, example: '', scan: '' }
           : { index: p.after, title: cleanLine(p.title, 300) || 'New card', old: '', hash: p.anchorHash, isNew: true, example, scan: titles };

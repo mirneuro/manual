@@ -1,4 +1,4 @@
-// Quiz results API — stores staff quiz attempts in Postgres (Neon via Vercel).
+// Quiz results API: stores staff quiz attempts in Postgres (Neon via Vercel).
 //
 //   POST   /api/quiz-results              add a result by hand                   (admin)
 //          (quiz results are saved by api/exam.js, which runs and grades the quiz on the server)
@@ -88,7 +88,7 @@ export default function handler(req, res) {
         // the person can take the quiz again: remove their attempt (by link, or for older results by quiz title)
         if (r.attempt_id) await pool.query('DELETE FROM exam_attempts WHERE id = $1', [r.attempt_id]);
         else if (r.user_id) await pool.query('DELETE FROM exam_attempts WHERE user_id = $1 AND quiz_title = $2', [r.user_id, r.quiz]);
-        await audit(user, 'result.delete', `${r.name} — ${r.quiz} (${r.score}%)`);
+        await audit(user, 'result.delete', `${r.name} · ${r.quiz} (${r.score}%)`);
         return res.status(200).json({ ok: true, deleted: rowCount });
       }
       // Deleting everything must be asked for explicitly, so a request with a missing id can't wipe the table.

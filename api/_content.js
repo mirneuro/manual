@@ -4,6 +4,7 @@
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import { undashHtml, undashText } from './_undash.js';
 
 // Admin and tool tabs: not offered for content updates.
 export const SKIP_PANELS = new Set(['quiz', 'myresults', 'results', 'quizbuilder', 'users', 'contentupd']);
@@ -11,7 +12,7 @@ export const SKIP_PANELS = new Set(['quiz', 'myresults', 'results', 'quizbuilder
 // ── Where index.html is read from and written to ──────────────────────────────
 // Live: the GitHub repository (GITHUB_TOKEN with write access to its contents; GITHUB_REPO, default
 // mirneuro/manual; GITHUB_BRANCH, default main). A commit there makes Vercel publish the new page.
-// Local development: CONTENT_LOCAL_FILE (set by dev/server.mjs) — the index.html on this computer.
+// Local development: CONTENT_LOCAL_FILE (set by dev/server.mjs): the index.html on this computer.
 // Optional: CONTENT_AUTHOR_NAME / CONTENT_AUTHOR_EMAIL for the commit, CONTENT_COMMIT_TRAILER appended to its message.
 
 function github() {
@@ -214,12 +215,13 @@ const DESIGN_CLASSES = new Set([
 
 /** How to build a card the way the rest of the manual is built (given to the AI with every card it writes). */
 export const STYLE_GUIDE = [
-  'HTML building blocks of this manual. Use ONLY these classes — no other class names, no <pre>, no <h1>–<h4>:',
+  'HTML building blocks of this manual. Use ONLY these classes. No other class names, no <pre>, no <h1> to <h4>.',
+  'Never use long dashes (— or a spaced –) as punctuation: write a colon, a comma or a full stop instead. Ranges like 2–6 are fine.',
   '- Card: <div class="acc"> + header <div class="ah" onclick="tog(this)"><div class="at"><div class="si ib">(one emoji)</div>(title)</div><span class="chev">▼</span></div> + body <div class="ab"> … </div> + </div>.',
   '  Icon box colours: si ib (blue), ig (green), io (orange), ir (red), ip (purple), it (teal), iy (yellow). Optional badge after the title: <span class="badge bc">Critical</span> (bw = Important, bi = Info).',
   '- Section inside a card: <div class="sub"><div class="sub-title">Section title</div> … </div>',
   '- Bullet list: <ul class="cl"><li>…</li></ul>',
-  '- Numbered steps: <ol class="st"><li><strong>Open the correct portal</strong> — short text</li></ol>. The numbers are drawn automatically: never write "Step 1" yourself.',
+  '- Numbered steps: <ol class="st"><li><strong>Open the correct portal</strong>: short text</li></ol>. The numbers are drawn automatically: never write "Step 1" yourself.',
   '  A step with details: <li><strong>Check coverage</strong><ul class="cl"><li>detail</li><li>detail</li></ul></li>',
   '- Boxes side by side: <div class="two"><div class="ic"><h5>Box title</h5><ul class="cl"><li>…</li></ul></div><div class="ic">…</div></div> (class="three" for three boxes).',
   '- Notes: <div class="al ai"><span class="al-icon">ℹ️</span><span>information</span></div>; al aw = warning (⚠️), al ac = critical or not allowed (🚫), al as = done right / allowed (✅).',
@@ -321,8 +323,8 @@ export function cleanDeptMeta(m, fixedName) {
   let heading = line(m?.heading, 120) || name;
   if (fixedName && !heading.toLowerCase().startsWith(name.toLowerCase())) {
     // the admin's name, with the AI's description of the page (the part after its dash), if any
-    const about = line(m?.heading, 120).split(/\s[—–-]\s/).slice(1).join(' — ');
-    heading = about ? `${name} — ${about}`.slice(0, 120) : name;
+    const about = line(m?.heading, 120).split(/\s[—–-]\s|:\s/).slice(1).join(': ');
+    heading = about ? `${name}: ${about}`.slice(0, 120) : name;
   }
   const tags = (Array.isArray(m?.tags) ? m.tags : String(m?.tags || '').split(/[|,]/)).map((t) => line(t, 30)).filter(Boolean).slice(0, 6);
   return {
@@ -399,7 +401,7 @@ export function newDeptEdits(html, meta, pageHtml, key) {
   const label = `${esc(meta.icon)} ${esc(meta.name)}`;
   const nav = `  <button class="tb" onclick="sw('${key}',this)">${label}</button>\n`;
   const tile = `    <div class="ovc" onclick="swId('${key}')"><div class="oi">${esc(meta.icon)}</div><div class="ot">${esc(meta.name)}</div><div class="os">${esc(meta.overview)}</div></div>\n`;
-  const title = meta.name.toUpperCase().replace(/-{2,}/g, '—').replace(/[<>]/g, '');
+  const title = meta.name.toUpperCase().replace(/-{2,}/g, '-').replace(/[<>]/g, '');
   const page = `<!-- ===== ${title} (added through Content Updates) ===== -->\n<div id="panel-${key}" class="tab-panel">\n  ${pageHtml.trim()}\n</div>\n\n`;
   return [
     { start: lineStart(navAt), end: lineStart(navAt), html: nav },
@@ -441,7 +443,7 @@ export function buildNewDeptMessages(u) {
     '</changes>',
   ].join('\n');
   const user = [
-    u.title_fixed ? `Department name (chosen by the admin — use exactly this): ${u.department}` : 'Department name: choose a fitting one.',
+    u.title_fixed ? `Department name (chosen by the admin, use exactly this): ${u.department}` : 'Department name: choose a fitting one.',
     '',
     '<existing_departments>',
     u.scan || '(none)',
@@ -467,12 +469,12 @@ export function parseDeptReply(text) {
   const meta = {};
   for (const l of d[1].split('\n')) {
     const m = /^\s*[-*]?\s*(name|icon|heading|summary|tags|overview|section)\s*:\s*(.*)$/i.exec(l);
-    if (m) meta[m[1].toLowerCase()] = m[2].trim();
+    if (m) meta[m[1].toLowerCase()] = undashText(m[2].trim(), { title: !/^summary$/i.test(m[1]) });
   }
   meta.section = String(meta.section || '').toLowerCase().includes('resource') ? 'resources' : 'departments';
-  const cards = topBoxes(c[1]);
+  const cards = topBoxes(undashHtml(c[1]));
   const ch = /<changes>\s*([\s\S]*?)\s*<\/changes>/i.exec(s);
-  const changes = ch ? ch[1].split('\n').map((l) => l.replace(/^\s*[-*•]\s*/, '').trim()).filter(Boolean).join('\n') : '';
+  const changes = ch ? ch[1].split('\n').map((l) => undashText(l.replace(/^\s*[-*•]\s*/, '').trim())).filter(Boolean).join('\n') : '';
   return { meta, cards, changes: changes.slice(0, 4000) };
 }
 
@@ -487,7 +489,7 @@ export function newCardSpot(html, panel, after) {
 
 /** The text put into index.html for a new card: a comment line (like the file's other cards) and the card. */
 export function newCardText(title, cardHtml) {
-  const label = String(title).replace(/-{2,}/g, '—').replace(/[<>]/g, '').toUpperCase().slice(0, 120);
+  const label = String(title).replace(/-{2,}/g, '-').replace(/[<>]/g, '').toUpperCase().slice(0, 120);
   return `\n\n  <!-- ${label} (added through Content Updates) -->\n  ${String(cardHtml).trim()}`;
 }
 
@@ -539,8 +541,8 @@ export function parseContentReply(text) {
   const card = /<(updated_card|new_card)>\s*([\s\S]*?)\s*<\/\1>/i.exec(s);
   if (!card) return null;
   const ch = /<changes>\s*([\s\S]*?)\s*<\/changes>/i.exec(s);
-  const changes = ch ? ch[1].split('\n').map((l) => l.replace(/^\s*[-*•]\s*/, '').trim()).filter(Boolean).join('\n') : '';
-  return { html: card[2].trim(), changes: changes.slice(0, 4000) };
+  const changes = ch ? ch[1].split('\n').map((l) => undashText(l.replace(/^\s*[-*•]\s*/, '').trim())).filter(Boolean).join('\n') : '';
+  return { html: undashHtml(card[2].trim()), changes: changes.slice(0, 4000) };
 }
 
 export function buildNewCardMessages(u) {
@@ -568,7 +570,7 @@ export function buildNewCardMessages(u) {
   const titles = [...String(u.scan || '').matchAll(/^\[card \d+\] (.*)$/gm)].map((m) => '- ' + m[1]).join('\n');
   const user = [
     `Department: ${u.department}`,
-    u.title_fixed ? `Title (chosen by the admin — use exactly this): ${u.card_title}`
+    u.title_fixed ? `Title (chosen by the admin, use exactly this): ${u.card_title}`
       : u.card_title && u.card_title !== 'New card' ? `Suggested title: ${u.card_title}` : '',
     u.note ? `Why a new card: ${u.note}` : '',
     '',
@@ -648,18 +650,18 @@ export function parseRouteReply(text) {
     const index = Number(c?.card ?? c?.index);
     if (!Number.isInteger(index) || index < 0 || seen.has(index)) continue;
     seen.add(index);
-    cards.push({ index, why: String(c.why || '').replace(/\s+/g, ' ').trim().slice(0, 300) });
+    cards.push({ index, why: undashText(String(c.why || '').replace(/\s+/g, ' ').trim()).slice(0, 300) });
     if (cards.length >= MAX_ROUTE_CARDS) break;
   }
   const newCards = [];
   for (const c of Array.isArray(obj.new_cards) ? obj.new_cards : []) {
-    const title = String(c?.title || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+    const title = undashText(String(c?.title || '').replace(/\s+/g, ' ').trim(), { title: true }).slice(0, 120);
     if (!title) continue;
     const after = c.after === null || c.after === undefined || c.after === '' ? null : Number(c.after);
     newCards.push({
       title,
       after: Number.isInteger(after) && after >= 0 ? after : null,
-      why: String(c.why || '').replace(/\s+/g, ' ').trim().slice(0, 300),
+      why: undashText(String(c.why || '').replace(/\s+/g, ' ').trim()).slice(0, 300),
     });
     if (newCards.length >= MAX_NEW_CARDS) break;
   }

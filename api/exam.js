@@ -158,7 +158,7 @@ export default function handler(req, res) {
         return res.status(200).json({ warned: true, left });
       }
       const fresh = await loadAttempt(a.id, user);
-      const reason = (left >= MAX_LEAVES ? 'Quiz ended — left the quiz screen a 2nd time: ' : 'Quiz ended: ') + why;
+      const reason = (left >= MAX_LEAVES ? 'Quiz ended (left the quiz screen a 2nd time): ' : 'Quiz ended: ') + why;
       return res.status(200).json({ ended: true, result: await finishAttempt(fresh, user, reason) });
     }
 

@@ -1,6 +1,6 @@
 // Quizzes built from training materials.
 //
-//   GET    /api/quizzes            published quizzes, WITHOUT questions (any signed-in user — the Quiz Center;
+//   GET    /api/quizzes            published quizzes, WITHOUT questions (any signed-in user: the Quiz Center;
 //                                  the questions are given out one attempt at a time by api/exam.js)
 //          with admin password / AI key: all quizzes, ?status=draft|published to filter
 //   GET    /api/quizzes?id=5       one quiz                       admin or AI key

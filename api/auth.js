@@ -1,6 +1,6 @@
 // Sign-in API.
 //
-//   GET  /api/auth?action=status            { needsSetup } — true until the first admin account exists
+//   GET  /api/auth?action=status            { needsSetup }: true until the first admin account exists
 //   POST /api/auth?action=setup             create the first admin  { master_password, username, full_name, password }
 //   POST /api/auth?action=login             { username, password }  → sets the session cookie
 //   POST /api/auth?action=logout            ends the session (on the server too) and clears the cookie
