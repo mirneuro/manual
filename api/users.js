@@ -1,8 +1,8 @@
 // User management (admins only).
 //
 //   GET    /api/users            list users
-//   POST   /api/users            create  { username, full_name, role, password }  — password is temporary
-//   PUT    /api/users?id=5       update  { full_name?, role?, active?, password? } — a new password is temporary
+//   POST   /api/users            create  { username, full_name, role, password }: password is temporary
+//   PUT    /api/users?id=5       update  { full_name?, role?, active?, password? }: a new password is temporary
 //   DELETE /api/users?id=5       delete (their past quiz results are kept, under their name)
 
 import {

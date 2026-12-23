@@ -1,10 +1,11 @@
-// The chatbot's search: the manual (index.html) cut into pieces — one per card, long cards in parts, plus each
-// page's text outside its cards — and a keyword search (BM25) that finds the pieces a question is about. Only
+// The chatbot's search: the manual (index.html) cut into pieces (one per card, long cards in parts, plus each
+// page's text outside its cards) and a keyword search (BM25) that finds the pieces a question is about. Only
 // those pieces go to the AI, so it answers from the manual itself. (Files starting with "_" are not routes.)
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { readSource, divs, attr, hasClass, SKIP_PANELS, cardTitle } from './_content.js';
+import { undashText } from './_undash.js';
 
 const PIECE_CHARS = 2400; // a long card is cut into pieces of about this size
 const CONTEXT_CHARS = 14_000; // how much of the manual goes to the AI with one question
@@ -37,7 +38,7 @@ export function toText(html) {
     .replace(/<br\s*\/?>|<\/(p|li|tr|h[1-6]|div|ul|ol|table|thead|tbody|section)>/gi, '\n')
     .replace(/<[^>]+>/g, ' ')
     .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&mdash;/g, '—').replace(/&ndash;/g, '–')
+    .replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&mdash;/g, ':').replace(/&ndash;/g, '-')
     .split('\n').map((l) => l.replace(/[ \t]+/g, ' ').replace(/\s*\|\s*$/, '').trim()).filter((l) => l && l !== '-' && l !== '|')
     .join('\n');
 }
@@ -104,7 +105,7 @@ function build(html) {
   }
   // the Emergency Protocol box that the page's script shows on every department page
   const em = /DISCLAIMER\s*=\s*`([\s\S]*?)`/.exec(html);
-  if (em) pieces.push({ panel: 'ov', dept: 'All Staff', card: null, title: 'Emergency Protocol — All Staff', text: toText(em[1]) });
+  if (em) pieces.push({ panel: 'ov', dept: 'All Staff', card: null, title: 'Emergency Protocol: All Staff', text: toText(em[1]) });
   // BM25 statistics; the department and card titles count three times
   const df = new Map();
   let total = 0;
@@ -169,6 +170,7 @@ export function buildChatMessages(c) {
     'Rules:',
     '- If the excerpts do not contain the answer, say clearly that you could not find it in the manual, and suggest the section that may help or to ask a supervisor. Never guess or invent policies, steps, numbers, phone or fax numbers, codes or names.',
     '- Always answer in clear, professional English, even when the question is written in Roman Urdu, Urdu or another language.',
+    '- Never use long dashes (— or a spaced –) as punctuation: use a colon, a comma or a full stop.',
     '- Be short and practical: the direct answer first, then numbered steps or "- " bullet points if that helps. Use **bold** for key words.',
     '- After each fact, cite the excerpt it comes from, like [2]. Use only the numbers of the excerpts given.',
     '- Do not give medical advice beyond what the manual says. Never ask for, repeat or invent patient information.',
@@ -192,6 +194,7 @@ export function cleanAnswer(text, count) {
   return String(text || '')
     .replace(/<think>[\s\S]*?<\/think>/gi, '')
     .replace(/\[(\d+)\]/g, (m, n) => (Number(n) >= 1 && Number(n) <= count ? m : ''))
+    .split('\n').map((l) => undashText(l)).join('\n') // no long dashes, even if the model writes them
     .trim()
     .slice(0, 8000);
 }

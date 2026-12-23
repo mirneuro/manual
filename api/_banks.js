@@ -48,7 +48,7 @@ export const BANKS = {
    {
     "q": "You accidentally fax PHI to the wrong number. You should:",
     "opts": [
-     "Call the recipient and ask them to discard it — no further action",
+     "Call the recipient and ask them to discard it, no further action",
      "Delete the sent log and say nothing",
      "Report it immediately to your supervisor and Privacy Officer",
      "Wait to see if a complaint is filed before acting"
@@ -128,10 +128,10 @@ export const BANKS = {
    {
     "q": "A patient's family member calls asking about their loved one's diagnosis. You should:",
     "opts": [
-     "Share the information — family members always have a right to know",
+     "Share the information: family members always have a right to know",
      "Confirm the patient has authorized that person before sharing any PHI",
      "Share basic diagnosis information since it is a family member",
-     "Transfer them to a provider — staff cannot speak to family at all"
+     "Transfer them to a provider: staff cannot speak to family at all"
     ],
     "ans": 1
    },
@@ -168,7 +168,7 @@ export const BANKS = {
    {
     "q": "If you notice a coworker has accessed a patient's chart without a legitimate work reason, you should:",
     "opts": [
-     "Ignore it — it is not your responsibility",
+     "Ignore it: it is not your responsibility",
      "Mention it casually to the coworker and let them handle it",
      "Report it to your supervisor or Privacy Officer",
      "Wait until annual review to bring it up"
@@ -219,15 +219,15 @@ export const BANKS = {
      "Situation, Baseline, Assessment, Report"
     ],
     "ans": 0,
-    "exp": "SBAR = Situation, Background, Assessment, Recommendation — a four-part structure for clinical communication."
+    "exp": "SBAR = Situation, Background, Assessment, Recommendation: a four-part structure for clinical communication."
    },
    {
     "q": "Which SBAR component should you lead with when calling a provider about an urgent change?",
     "opts": [
-     "Background — give the full history first",
-     "Assessment — tell them what you think is wrong",
-     "Situation — who you are, who the patient is, and the problem in one sentence",
-     "Recommendation — tell them what you need"
+     "Background: give the full history first",
+     "Assessment: tell them what you think is wrong",
+     "Situation, who you are, who the patient is, and the problem in one sentence",
+     "Recommendation: tell them what you need"
     ],
     "ans": 2,
     "exp": "Always lead with Situation so the provider immediately knows why you are calling and can judge urgency."
@@ -236,7 +236,7 @@ export const BANKS = {
     "q": "A patient calls and says they have had a 9/10 headache for two days after starting a new medication. Before calling the provider, what should you do?",
     "opts": [
      "Transfer the call directly to the provider",
-     "Collect the patient's full SBAR — symptoms, medication name, what they have tried, and any red-flag symptoms — before escalating",
+     "Collect the patient's full SBAR, symptoms, medication name, what they have tried, and any red-flag symptoms, before escalating",
      "Tell the patient to go to the ER immediately",
      "Document the call and schedule a follow-up appointment"
     ],
@@ -247,7 +247,7 @@ export const BANKS = {
     "q": "In the Assessment component, you are unsure what is causing the patient's symptoms. What is the correct thing to say?",
     "opts": [
      "Skip the Assessment since you don't have an answer",
-     "Say 'I'm not sure what's happening, but I'm worried' — this is a valid clinical statement",
+     "Say 'I'm not sure what's happening, but I'm worried'. This is a valid clinical statement",
      "List only the vital signs and avoid any impression",
      "Tell the provider you will call back when you have an answer"
     ],
@@ -258,7 +258,7 @@ export const BANKS = {
     "q": "A patient calls to report fever, chills, and headache the morning after a Tysabri infusion. What is your FIRST action?",
     "opts": [
      "Tell the patient mild fevers are normal after infusions and to call back if it gets worse",
-     "Collect full SBAR — infusion date, temperature, associated symptoms — then report to the provider urgently",
+     "Collect full SBAR, infusion date, temperature, associated symptoms, then report to the provider urgently",
      "Transfer directly to the provider without collecting information",
      "Schedule the patient for a follow-up next week"
     ],
@@ -301,13 +301,13 @@ export const BANKS = {
    {
     "q": "A patient calls requesting a Keppra refill with 3 days left. Why is this considered urgent?",
     "opts": [
-     "It is not urgent — 3 days is plenty of time",
+     "It is not urgent: 3 days is plenty of time",
      "Keppra is a controlled substance that requires DEA approval",
-     "Keppra is an anti-epileptic medication — a gap in therapy can trigger breakthrough seizures",
+     "Keppra is an anti-epileptic medication: a gap in therapy can trigger breakthrough seizures",
      "Keppra requires a prior authorization that takes weeks"
     ],
     "ans": 2,
-    "exp": "Anti-epileptic medications must not be interrupted. A gap can trigger breakthrough seizures — route to the provider the same day."
+    "exp": "Anti-epileptic medications must not be interrupted. A gap can trigger breakthrough seizures. Route to the provider the same day."
    },
    {
     "q": "The Background component of SBAR should include:",
@@ -323,10 +323,10 @@ export const BANKS = {
    {
     "q": "Which TeamSTEPPS phrase helps staff escalate when a concern is not addressed?",
     "opts": [
-     "STAT — Stop, Think, Act, Transfer",
-     "CUS — I'm Concerned, I'm Uncomfortable, this is a Safety issue",
-     "ISBAR — Identify, Situation, Background, Assessment, Recommendation",
-     "READ — Repeat, Evaluate, Act, Document"
+     "STAT: Stop, Think, Act, Transfer",
+     "CUS: I'm Concerned, I'm Uncomfortable, this is a Safety issue",
+     "ISBAR: Identify, Situation, Background, Assessment, Recommendation",
+     "READ: Repeat, Evaluate, Act, Document"
     ],
     "ans": 1,
     "exp": "CUS words from TeamSTEPPS: 'I'm Concerned, I'm Uncomfortable, this is a Safety issue.' These signal escalation to any level."
@@ -336,16 +336,16 @@ export const BANKS = {
     "opts": [
      "Complete the full SBAR before calling for help",
      "Gather all information first, then activate the emergency response",
-     "Activate the emergency response or call 911 first — do the SBAR as help arrives",
+     "Activate the emergency response or call 911 first. Do the SBAR as help arrives",
      "Do not use SBAR in emergencies; call 911 and say nothing else"
     ],
     "ans": 2,
-    "exp": "In true emergencies, call for help first. Do the SBAR as the response arrives — do not delay action to prepare a report."
+    "exp": "In true emergencies, call for help first. Do the SBAR as the response arrives. Do not delay action to prepare a report."
    },
    {
     "q": "After a patient phone call that resulted in a verbal order, what must you document?",
     "opts": [
-     "Nothing — verbal conversations are not documented",
+     "Nothing: verbal conversations are not documented",
      "Only the order received",
      "Who you called, when, what was said, and the orders received",
      "The patient's insurance information"
@@ -367,10 +367,10 @@ export const BANKS = {
    {
     "q": "If you call a provider with a concern and your concern is not addressed, what is your next step?",
     "opts": [
-     "Accept the response and move on — you've done your part",
+     "Accept the response and move on. You've done your part",
      "Document that you called and wait for the patient to call back",
      "Escalate to the next level using the same SBAR and CUS words",
-     "Do not escalate — that is considered insubordination"
+     "Do not escalate: that is considered insubordination"
     ],
     "ans": 2,
     "exp": "If your concern is not addressed, escalate to the next level (supervising physician, medical director) with the same SBAR and use CUS words."
@@ -447,7 +447,7 @@ export const BANKS = {
      "Release records if the family member has a photo ID",
      "Ask the family member to sign a release form",
      "Only release records if a signed patient authorization is on file",
-     "Call the patient to confirm verbally — no documentation needed"
+     "Call the patient to confirm verbally, no documentation needed"
     ],
     "ans": 2
    },
@@ -515,7 +515,7 @@ export const BANKS = {
     "q": "Checking in a patient who owes a previous balance, you should:",
     "opts": [
      "Refuse to check them in",
-     "Note the balance and alert billing — do not deny care",
+     "Note the balance and alert billing. Do not deny care",
      "Collect the full balance before rooming",
      "Delete the balance"
     ],
@@ -631,7 +631,7 @@ export const BANKS = {
     "q": "Before an EEG, patients should be instructed to:",
     "opts": [
      "Fast for 4 hours and avoid all medications",
-     "Arrive with clean, dry hair — no oils, sprays, or conditioners",
+     "Arrive with clean, dry hair, no oils, sprays, or conditioners",
      "Shave their head",
      "Wear a hat to the appointment"
     ],
@@ -741,7 +741,7 @@ export const BANKS = {
     "q": "Medication reconciliation must be completed:",
     "opts": [
      "Annually at the wellness visit only",
-     "At every visit — review and update the full medication list including OTCs and supplements",
+     "At every visit: review and update the full medication list including OTCs and supplements",
      "Only when the patient reports a change",
      "By front desk during check-in"
     ],
@@ -751,7 +751,7 @@ export const BANKS = {
     "q": "When a provider marks an order as STAT in the EHR, the MA must:",
     "opts": [
      "Process it at end of day",
-     "Act on it immediately — same day",
+     "Act on it immediately: same day",
      "Route it to billing first",
      "Wait for the patient to ask about it"
     ],
@@ -773,7 +773,7 @@ export const BANKS = {
      "Given only when the patient asks",
      "Provided at every visit relevant to the patient's conditions and documented in the chart",
      "Mailed after the visit",
-     "Optional — based on MA preference"
+     "Optional: based on MA preference"
     ],
     "ans": 1
    },
@@ -919,7 +919,7 @@ export const BANKS = {
      "Let both patients show up and sort it out",
      "Contact one patient immediately to reschedule and document the change",
      "Cancel both appointments",
-     "Ignore it — providers handle it"
+     "Ignore it: providers handle it"
     ],
     "ans": 1
    },
@@ -947,7 +947,7 @@ export const BANKS = {
     "q": "When scheduling an infusion, site-of-care restrictions mean:",
     "opts": [
      "The infusion can be done anywhere",
-     "Certain payers require infusions at specific approved locations — verify before booking",
+     "Certain payers require infusions at specific approved locations. Verify before booking",
      "The patient chooses the location",
      "The provider decides on the day of infusion"
     ],
@@ -967,7 +967,7 @@ export const BANKS = {
     "q": "The scheduler's role when a PA is still pending is:",
     "opts": [
      "Book the appointment anyway and hope it approves",
-     "Do not schedule the procedure until PA is confirmed — only schedule office visits",
+     "Do not schedule the procedure until PA is confirmed, only schedule office visits",
      "Cancel the appointment permanently",
      "Ask the patient to call the insurance"
     ],
@@ -977,7 +977,7 @@ export const BANKS = {
     "q": "A patient calls asking about their test results. Schedulers should:",
     "opts": [
      "Look up the result and share it",
-     "Route the call to the MA or provider — schedulers do not interpret or share clinical results",
+     "Route the call to the MA or provider: schedulers do not interpret or share clinical results",
      "Tell the patient to use the portal",
      "Document the call and not follow up"
     ],
@@ -1022,7 +1022,7 @@ export const BANKS = {
    {
     "q": "VA referrals require which additional step?",
     "opts": [
-     "Nothing different — same as standard referrals",
+     "Nothing different: same as standard referrals",
      "VA authorization or Community Care approval before the appointment",
      "The provider must call the VA directly",
      "A separate consent form from the patient"
@@ -1209,7 +1209,7 @@ export const BANKS = {
     "q": "A critical lab value must be communicated to the provider:",
     "opts": [
      "By end of business day",
-     "Immediately — within minutes of receipt",
+     "Immediately, within minutes of receipt",
      "At the patient's next visit",
      "Only if the patient asks"
     ],
@@ -1269,8 +1269,8 @@ export const BANKS = {
     "q": "Standing lab orders typically expire after:",
     "opts": [
      "30 days",
-     "6 months to 1 year — check the order for expiration",
-     "Never — they are permanent",
+     "6 months to 1 year: check the order for expiration",
+     "Never: they are permanent",
      "After the first result is received"
     ],
     "ans": 1
@@ -1349,7 +1349,7 @@ export const BANKS = {
     "q": "When a patient is claustrophobic and needs an MRI, you should:",
     "opts": [
      "Cancel the MRI order",
-     "Notify the provider — they may order anxiolytic premedication or an open MRI",
+     "Notify the provider: they may order anxiolytic premedication or an open MRI",
      "Proceed without telling anyone",
      "Reschedule indefinitely"
     ],
@@ -1525,7 +1525,7 @@ export const BANKS = {
     "q": "When a near-miss event occurs (an error caught before reaching the patient), it should be:",
     "opts": [
      "Ignored since no harm was done",
-     "Reported and analyzed — near-misses reveal system vulnerabilities",
+     "Reported and analyzed: near-misses reveal system vulnerabilities",
      "Reported only if the patient was informed",
      "Discussed informally and dropped"
     ],
@@ -1564,7 +1564,7 @@ export const BANKS = {
    {
     "q": "Before implementing a new workflow change, staff should receive:",
     "opts": [
-     "No notice — changes should be immediate",
+     "No notice: changes should be immediate",
      "Clear training, written instructions, and a go-live date communicated in advance",
      "An email only",
      "A verbal announcement at a meeting"
@@ -1781,7 +1781,7 @@ export const BANKS = {
     "q": "An infusion reaction during Ocrevus administration requires:",
     "opts": [
      "Stopping the infusion and calling EMS immediately",
-     "Slowing or stopping the infusion per protocol and notifying the provider — do not restart without authorization",
+     "Slowing or stopping the infusion per protocol and notifying the provider. Do not restart without authorization",
      "Continuing at the same rate",
      "Asking the patient to drink water and continue"
     ],
@@ -1868,7 +1868,7 @@ export const BANKS = {
     "opts": [
      "The secondary payer",
      "The primary payer",
-     "Not billed — Medicaid covers everything",
+     "Not billed: Medicaid covers everything",
      "Billed only for inpatient services"
     ],
     "ans": 1
@@ -1936,7 +1936,7 @@ export const BANKS = {
    {
     "q": "A claim submitted more than 12 months after the date of service to Medicare is called:",
     "opts": [
-     "A late claim — may be rejected for timely filing",
+     "A late claim: may be rejected for timely filing",
      "An amended claim",
      "A crossover claim",
      "A secondary claim"
@@ -1967,7 +1967,7 @@ export const BANKS = {
     "q": "A remittance advice (RA) from Medicare showing CO-97 means:",
     "opts": [
      "The claim was approved",
-     "The service was bundled into another service already paid — cannot bill separately",
+     "The service was bundled into another service already paid: cannot bill separately",
      "The provider is not enrolled",
      "The patient's deductible was not met"
     ],
@@ -1987,7 +1987,7 @@ export const BANKS = {
     "q": "Medicaid is always billed:",
     "opts": [
      "First, before Medicare",
-     "Last — as the payer of last resort after all other insurances",
+     "Last, as the payer of last resort after all other insurances",
      "Simultaneously with Medicare",
      "Only for pharmacy claims"
     ],
@@ -2113,7 +2113,7 @@ export const BANKS = {
     "q": "After a PA is approved, the authorization number must be documented:",
     "opts": [
      "Only in the PA log",
-     "In the patient chart — including auth number, effective dates, units/quantity approved, and drug source",
+     "In the patient chart, including auth number, effective dates, units/quantity approved, and drug source",
      "On a sticky note at the front desk",
      "In billing only"
     ],
@@ -2133,7 +2133,7 @@ export const BANKS = {
     "q": "When should a PA be initiated for a specialty medication?",
     "opts": [
      "After the prescription is already sent to the pharmacy",
-     "Before the prescription is sent — ideally at or immediately after the patient encounter",
+     "Before the prescription is sent, ideally at or immediately after the patient encounter",
      "Only after a denial",
      "When the patient calls to ask about it"
     ],
@@ -2183,7 +2183,7 @@ export const BANKS = {
     "q": "If a PA is approved but the patient's insurance changes before treatment starts, you must:",
     "opts": [
      "Use the existing authorization",
-     "Verify coverage with the new plan and obtain a new authorization — the old one may not transfer",
+     "Verify coverage with the new plan and obtain a new authorization: the old one may not transfer",
      "Ask the patient to appeal",
      "Proceed and deal with denial after the fact"
     ],
@@ -2203,7 +2203,7 @@ export const BANKS = {
     "q": "An authorization approved for 'medical benefit' means the drug will be billed through:",
     "opts": [
      "Pharmacy (Part D)",
-     "Medical insurance (Part B for Medicare) — not pharmacy/PBM",
+     "Medical insurance (Part B for Medicare), not pharmacy/PBM",
      "Either benefit equally",
      "The patient's secondary insurance only"
     ],
@@ -2319,7 +2319,7 @@ export const BANKS = {
     "q": "When a CCM-enrolled patient is hospitalized, you should:",
     "opts": [
      "Automatically disenroll them",
-     "Suspend CCM billing for that month — Medicare cannot be billed for both simultaneously",
+     "Suspend CCM billing for that month: Medicare cannot be billed for both simultaneously",
      "Continue billing normally",
      "Transfer the care plan to the hospital"
     ],
@@ -2329,7 +2329,7 @@ export const BANKS = {
     "q": "RPM data (e.g., blood pressure readings) should be reviewed:",
     "opts": [
      "Only at the annual visit",
-     "Per the monitoring protocol — typically within 2 business days of data receipt",
+     "Per the monitoring protocol, typically within 2 business days of data receipt",
      "Weekly by front desk",
      "Monthly by billing"
     ],
@@ -2348,7 +2348,7 @@ export const BANKS = {
    {
     "q": "A CCM patient must be informed of and consent to:",
     "opts": [
-     "Nothing — CCM is automatic for eligible patients",
+     "Nothing: CCM is automatic for eligible patients",
      "The program, the monthly fee, their right to disenroll at any time, and what services are included",
      "Only the cost",
      "The care plan contents only"
@@ -2399,7 +2399,7 @@ export const BANKS = {
     "q": "CCM time must be documented with:",
     "opts": [
      "A general note that CCM was performed",
-     "The date, activity, staff name, and time spent — each contact documented separately",
+     "The date, activity, staff name, and time spent, each contact documented separately",
      "Only the total monthly minutes",
      "A provider signature only"
     ],
@@ -2409,7 +2409,7 @@ export const BANKS = {
     "q": "A CCM-enrolled patient who is admitted to a SNF:",
     "opts": [
      "Continues to generate billable CCM time",
-     "Suspends CCM billing for that month — Medicare prohibits concurrent billing",
+     "Suspends CCM billing for that month: Medicare prohibits concurrent billing",
      "Is automatically disenrolled",
      "Should be billed under TCM instead"
     ],
@@ -2545,7 +2545,7 @@ export const BANKS = {
     "q": "Which test is validated for detecting cognitive impairment in patients with less than 12 years of education?",
     "opts": [
      "MoCA with no adjustment",
-     "MMSE — though education adjustments may apply; the SLUMS was also designed with education norms",
+     "MMSE, though education adjustments may apply; the SLUMS was also designed with education norms",
      "CDR only",
      "Mini-Cog exclusively"
     ],
@@ -2555,7 +2555,7 @@ export const BANKS = {
     "q": "Under Medicare, Cognitive Assessment (CA) as a standalone billable service typically uses which CPT code?",
     "opts": [
      "99213",
-     "96132 (neuropsychological testing) or per provider documentation — confirm with billing",
+     "96132 (neuropsychological testing) or per provider documentation. Confirm with billing",
      "99483 for the cognitive assessment visit",
      "99490"
     ],
@@ -2575,7 +2575,7 @@ export const BANKS = {
     "q": "Which insurance plans typically DO NOT require PA for cognitive assessment?",
     "opts": [
      "Commercial plans",
-     "Medicare (standard) — CA is covered when medically indicated without PA in most cases",
+     "Medicare (standard): CA is covered when medically indicated without PA in most cases",
      "Medicaid",
      "All require PA"
     ],
@@ -2605,7 +2605,7 @@ export const BANKS = {
     "q": "For MVA patients at Mir Neurology:",
     "opts": [
      "Full cognitive assessment may be performed",
-     "Full CA is NOT performed — MMSE (paper test) is permitted",
+     "Full CA is NOT performed: MMSE (paper test) is permitted",
      "No cognitive testing is allowed",
      "Only digital testing is allowed"
     ],
@@ -2635,7 +2635,7 @@ export const BANKS = {
     "q": "Medicaid patients requiring cognitive assessment:",
     "opts": [
      "Do not need PA",
-     "Require PA across all Medicaid managed care plans (MD, WV, and other states) — MMSE only if no PA is on file",
+     "Require PA across all Medicaid managed care plans (MD, WV, and other states): MMSE only if no PA is on file",
      "Are automatically covered",
      "Are seen as self-pay"
     ],
