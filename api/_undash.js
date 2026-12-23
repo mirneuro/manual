@@ -11,6 +11,9 @@ const CONNECT = /^(but|and|or|nor|so|yet|not|which|who|whose|where|when|while|wh
 // the next words start a new instruction: full stop
 const COMMAND = /^(do|don't|do not|never|always|ask|confirm|verify|check|update|call|notify|track|document|send|fax|use|make|keep|follow|contact|review|ensure|schedule|submit|print|enter|add|let|tell|give|get|place|route|escalate|wait|hold|note|see|go|take|request|attach|obtain|mark|flag|report|record|complete|sign|scan|file|remember|read|inform|advise|explain|stop|avoid|leave|offer|remind|refer|reach|treat|look|find|open|click|select|choose|type|write|upload|save|close|print|pull|bring|move|start|stay|be|reload|refresh|untick|tick|share|please|copy|paste|press|turn|switch|this|that|these|those|it|they|we|you|he|she|there|otherwise|if)\b/i;
 
+// the left side is only the opening of a sentence, so what follows completes it: comma
+const OPENER = /^\W*(if|when|whenever|once|unless|while|after|before|during|until|for)\b/i;
+
 const words = (t) => (String(t).trim().match(/\S+/g) || []).length;
 const cap = (t) => t.replace(/^(\W*)(\p{Ll})/u, (m, a, b) => a + b.toUpperCase());
 
@@ -20,14 +23,15 @@ const cap = (t) => t.replace(/^(\W*)(\p{Ll})/u, (m, a, b) => a + b.toUpperCase()
  * opts.empty: what a text that is only a dash becomes (default "N/A").
  */
 export function undashText(text, opts = {}) {
-  const s = String(text ?? '');
+  // a range written with spaces stays a range: "$100 – $50,000" → "$100–$50,000", "8 AM – 5 PM" → "8 AM–5 PM"
+  const s = String(text ?? '').replace(/(\d(?:\s?(?:%|[ap]\.?m\.?|mg|mcg|mL))?)\s+–\s+(?=[$~<>≤≥]?\d)/gi, '$1–');
   if (!/—|\s–\s|\s-{2,}\s/.test(s)) return s;
   if (/^\s*[—–]\s*$/.test(s)) return s.replace(/[—–]/, opts.empty ?? 'N/A');
   const parts = s.split(DASH_G);
   const endSpace = /(?:—|–|-{2,})\s+$/.test(s) ? ' ' : ''; // "Call — <b>555</b>": keep the space before the tag
   // "text — a short aside — text": both dashes become commas
   const aside = !opts.title && parts.length === 3 && parts[0].trim() && parts[2].trim() &&
-    !/[.!?:]$/.test(parts[1].trim()) && (words(parts[1]) <= 10 || (words(parts[1]) <= 25 && /^\s*\p{Ll}/u.test(parts[2])));
+    !/[.!?:]$/.test(parts[1].trim()) && words(parts[1]) <= 25 && /^\s*\p{Ll}/u.test(parts[2]);
   let out = parts[0];
   for (let k = 1; k < parts.length; k++) {
     let right = parts[k];
@@ -40,7 +44,9 @@ export function undashText(text, opts = {}) {
     if (opts.title) joint = /:/.test(sentence) ? ' · ' : ': ';
     else if (aside) joint = ', ';
     else if (/[.!?]$/.test(left.trim())) joint = ' ';
-    else if (CONNECT.test(r)) joint = ', ';
+    else if (CONNECT.test(r) || /^Not\b/.test(r)) joint = ', ';
+    else if (/\([^)]*$/.test(sentence)) joint = /:/.test(sentence) ? ', ' : ': '; // inside brackets
+    else if (/^\p{Ll}/u.test(r) && OPENER.test(sentence) && !/,/.test(sentence.replace(/\([^)]*\)/g, ''))) joint = ', '; // "If it is denied — call"
     else if (/:/.test(sentence)) joint = ', ';
     else if (words(sentence) <= 5) joint = ': ';
     else if (COMMAND.test(r) && /^\p{Ll}/u.test(r)) { joint = '. '; right = cap(r); }
