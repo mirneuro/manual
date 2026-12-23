@@ -13,6 +13,10 @@ manual. Nothing extra has to be set up on the Mac for this. Approved updates are
 manual itself (Vercel settings `GITHUB_TOKEN`, and optionally `CONTENT_AUTHOR_NAME`, `CONTENT_AUTHOR_EMAIL`,
 `CONTENT_COMMIT_TRAILER`).
 
+It also answers the **💬 Ask the Manual** chatbot: the manual finds the parts of the manual that fit a staff
+member's question and the model answers from them. Chat questions are taken before any other job, so an answer
+usually comes within a minute even while quizzes are queued. Nothing extra has to be set up on the Mac.
+
 ## Requirements
 
 - Node.js 18 or newer (`brew install node`)
