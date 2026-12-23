@@ -23232,7 +23232,7 @@ function chatInit(){
       '<div class="chat-hd"><div class="ch-ic">🧠</div><div style="flex:1;min-width:0"><div class="ch-t">Ask the Manual</div><div class="ch-s">Answers come from this manual — with links to where it says so</div></div>'+
         '<button type="button" onclick="chatClear()" title="Start a new chat">New</button><button type="button" onclick="chatOpen(false)" aria-label="Close">✕</button></div>'+
       '<div class="chat-body" id="chat-body"></div>'+
-      '<div class="chat-in"><textarea id="chat-q" rows="1" maxlength="1000" placeholder="Ask a question… (English or Roman Urdu)" onkeydown="chatKey(event)" oninput="chatGrow(this)"></textarea>'+
+      '<div class="chat-in"><textarea id="chat-q" rows="1" maxlength="1000" placeholder="Ask a question about the manual…" onkeydown="chatKey(event)" oninput="chatGrow(this)"></textarea>'+
         '<button type="button" id="chat-send" onclick="chatSend()" aria-label="Send">➤</button></div>'+
       '<div class="chat-note">The AI can make mistakes — open the linked section to check. Never type patient details.</div>'+
     '</div>');
@@ -23269,7 +23269,7 @@ function chatRender(){
   let h='';
   if(!chatLog.length){
     h='<div class="chat-msg bot"><p>👋 Hi! Ask me anything about the manual — a workflow, a rule, a phone or fax number, who to contact. I look it up in the manual and answer from it, with links to the section.</p>'+
-      '<div class="chat-sugg">'+['How do I submit a claim?','What do I do in a medical emergency?','Cala Health ka fax number kya hai?','How do I handle an MVA patient?'].map(function(q){return '<button type="button" onclick="chatAsk(this.textContent)">'+qbEsc(q)+'</button>';}).join('')+'</div></div>';
+      '<div class="chat-sugg">'+['How do I submit a claim?','What do I do in a medical emergency?','What is the Cala Health fax number?','How do I handle an MVA patient?'].map(function(q){return '<button type="button" onclick="chatAsk(this.textContent)">'+qbEsc(q)+'</button>';}).join('')+'</div></div>';
   }
   chatLog.forEach(function(m,i){
     if(m.role==='me'){h+='<div class="chat-msg me">'+qbEsc(m.text)+'</div>';return;}
