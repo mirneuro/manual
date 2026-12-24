@@ -23261,7 +23261,7 @@ function chatType(bot){
   chatTypeStop();
   const len=bot.text.length;
   if(!len||(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches)){chatRender();return;}
-  const ms=Math.min(12000,len*9),t0=Date.now();
+  const ms=Math.min(40000,len*25),t0=Date.now();
   const me=chatTyping={bot:bot,n:0,timer:0};
   chatRender();
   me.timer=setInterval(function(){
