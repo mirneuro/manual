@@ -326,6 +326,7 @@ body:not(.is-admin) .att-no-retake{display:none!important;}
 .chat-msg.me{align-self:flex-end;background:#1e3a8a;color:#fff;border-bottom-right-radius:4px;white-space:pre-wrap;}
 .chat-msg.bot{align-self:flex-start;background:#fff;color:#1e293b;border:1px solid #e2e8f0;border-bottom-left-radius:4px;}
 .chat-msg.bot p{margin:0 0 7px;} .chat-msg.bot p:last-child{margin-bottom:0;}
+.chat-msg.typing{cursor:pointer;min-height:22px;} .chat-msg.typing>p:last-child::after,.chat-msg.typing>:last-child>li:last-child::after{content:'';display:inline-block;width:7px;height:14px;margin-left:3px;border-radius:2px;background:#0f766e;vertical-align:-2px;}
 .chat-msg.bot ul,.chat-msg.bot ol{margin:4px 0 8px 18px;padding:0;} .chat-msg.bot li{margin:3px 0;}
 .chat-msg.err{background:#fef2f2;border-color:#fecaca;color:#7f1d1d;}
 .chat-cite{display:inline;padding:1px 5px;border-radius:5px;background:#dbeafe;color:#1d4ed8;font-size:10.5px;font-weight:800;text-decoration:none;cursor:pointer;vertical-align:1px;}
@@ -23212,7 +23213,7 @@ window.addEventListener('pagehide',function(){if(EXAM.on)examLeft('Closed or lef
 
 // ── "Ask the Manual" chatbot: answers come from this manual (server search + the AI on the office Mac mini) ──
 const CHAT_KEY='mn-chat',CHAT_WAIT_MS=4*60*1000;
-let chatLog=[],chatTimer=null;
+let chatLog=[],chatTimer=null,chatTyping=null; // chatTyping: the answer being written out now { bot, n, timer }
 try{chatLog=JSON.parse(sessionStorage.getItem(CHAT_KEY)||'[]')||[];}catch(e){chatLog=[];}
 chatLog=chatLog.filter(function(m){return m.role==='me'||m.status==='answered'||m.status==='error';}); // a wait that was cut off by a reload is dropped
 function chatSave(){try{sessionStorage.setItem(CHAT_KEY,JSON.stringify(chatLog.slice(-30)));}catch(e){}}
@@ -23237,7 +23238,7 @@ function chatOpen(on){
 }
 function chatGrow(t){t.style.height='auto';t.style.height=Math.min(t.scrollHeight,120)+'px';}
 function chatKey(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();chatSend();}}
-function chatClear(){clearTimeout(chatTimer);const w=chatLog.find(function(m){return m.status==='pending';});if(w&&w.id)cuApi('POST','/api/chat?action=cancel&id='+w.id,{}).catch(function(){});chatLog=[];chatSave();chatRender();}
+function chatClear(){clearTimeout(chatTimer);chatTypeStop();const w=chatLog.find(function(m){return m.status==='pending';});if(w&&w.id)cuApi('POST','/api/chat?action=cancel&id='+w.id,{}).catch(function(){});chatLog=[];chatSave();chatRender();}
 function chatAsk(q){document.getElementById('chat-q').value=q;chatSend();}
 // Answer text → HTML: paragraphs, "- " bullets, "1." steps, **bold**, and [n] links to the sources.
 function chatFormat(text,mi){
@@ -23255,18 +23256,49 @@ function chatFormat(text,mi){
   close();
   return h;
 }
+// Writes a new answer out bit by bit, like someone typing (a click on it shows the rest at once).
+function chatType(bot){
+  chatTypeStop();
+  const len=bot.text.length;
+  if(!len||(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches)){chatRender();return;}
+  const ms=Math.min(12000,len*9),t0=Date.now();
+  const me=chatTyping={bot:bot,n:0,timer:0};
+  chatRender();
+  me.timer=setInterval(function(){
+    me.n=Math.ceil(len*(Date.now()-t0)/ms);
+    const body=document.getElementById('chat-body'),el=document.getElementById('chat-typing');
+    if(!body||!el||me.n>=len){chatTypeEnd();return;}
+    const low=body.scrollHeight-body.scrollTop-body.clientHeight<60; // follow the text unless the person scrolled up
+    el.innerHTML=chatFormat(chatTypedPart(bot.text,me.n),chatLog.indexOf(bot));
+    if(low)body.scrollTop=body.scrollHeight;
+  },40);
+}
+function chatTypeStop(){if(chatTyping){clearInterval(chatTyping.timer);chatTyping=null;}}
+function chatTypeEnd(){
+  const body=document.getElementById('chat-body'),top=body?body.scrollTop:0,low=!body||body.scrollHeight-top-body.clientHeight<60;
+  chatTypeStop();chatRender();
+  if(!low)body.scrollTop=top;
+}
+// The first n characters, without a half-written [1], **bold** or list mark at the end.
+function chatTypedPart(text,n){
+  let t=text.slice(0,n).replace(/\[\d*$/,'').replace(/(^|\n)\s*(?:\d+[.)]?|[-*•])\s*$/,'$1');
+  if((t.match(/\*\*/g)||[]).length%2)t=/\*\*$/.test(t)?t.slice(0,-2):t.replace(/\*$/,'')+'**';
+  else t=t.replace(/([^*])\*$/,'$1');
+  return t;
+}
 function chatRender(){
   const body=document.getElementById('chat-body');
   if(!body)return;
   let h='';
   if(!chatLog.length){
-    h='<div class="chat-msg bot"><p>👋 Hi! Ask me anything about the manual: a workflow, a rule, a phone or fax number, who to contact. I look it up in the manual and answer from it, with links to the section.</p>'+
-      '<div class="chat-sugg">'+['How do I submit a claim?','What do I do in a medical emergency?','What is the Cala Health fax number?','How do I handle an MVA patient?'].map(function(q){return '<button type="button" onclick="chatAsk(this.textContent)">'+qbEsc(q)+'</button>';}).join('')+'</div></div>';
+    h='<div class="chat-msg bot"><p>👋 Hi! Ask me anything about the manual: a workflow, a rule, a phone or fax number, who to contact. I look it up in the manual and answer from it, with links to the section.'+(authIsAdmin()?'':' You can also ask for your own quiz results.')+'</p>'+
+      '<div class="chat-sugg">'+['How do I submit a claim?','What do I do in a medical emergency?','What is the Cala Health fax number?','How do I handle an MVA patient?'].concat(authIsAdmin()?[]:['What are my quiz results?']).map(function(q){return '<button type="button" onclick="chatAsk(this.textContent)">'+qbEsc(q)+'</button>';}).join('')+'</div></div>';
   }
   chatLog.forEach(function(m,i){
     if(m.role==='me'){h+='<div class="chat-msg me">'+qbEsc(m.text)+'</div>';return;}
     if(m.status==='pending'){h+='<div class="chat-msg bot"><div class="chat-wait"><span class="chat-dots"><i></i><i></i><i></i></span><span>'+qbEsc(m.wait||'Searching the manual…')+'</span></div></div>';return;}
     if(m.status==='error'){h+='<div class="chat-msg bot err">'+qbEsc(m.text)+(m.retry?'<div class="chat-sugg"><button type="button" onclick="chatAsk('+qbEsc(JSON.stringify(m.retry))+')">↻ Ask again</button></div>':'')+'</div>';return;}
+    if(chatTyping&&chatTyping.bot===m){h+='<div class="chat-msg bot typing" id="chat-typing" onclick="chatTypeEnd()" title="Click to show the whole answer">'+chatFormat(chatTypedPart(m.text,chatTyping.n),i)+'</div>';return;}
     const used=(m.sources||[]).filter(function(s){return new RegExp('\\['+s.n+'\\]').test(m.text);});
     const list=used.length?used:(m.sources||[]).slice(0,3);
     h+='<div class="chat-msg bot">'+chatFormat(m.text,i)+
@@ -23296,6 +23328,7 @@ async function chatSend(){
   const box=document.getElementById('chat-q');
   const q=box.value.trim();
   if(!q||chatLog.some(function(m){return m.status==='pending';}))return;
+  chatTypeStop();
   const history=[];
   for(let i=0;i<chatLog.length-1;i++){if(chatLog[i].role==='me'&&chatLog[i+1].status==='answered')history.push({q:chatLog[i].text,a:chatLog[i+1].text});}
   box.value='';chatGrow(box);
@@ -23303,6 +23336,7 @@ async function chatSend(){
   const bot={role:'bot',status:'pending',wait:'Searching the manual…',started:Date.now()};
   chatLog.push(bot);chatRender();
   const body={question:q,history:history.slice(-2)};
+  try{body.tz=Intl.DateTimeFormat().resolvedOptions().timeZone;}catch(e){}
   try{
     let r;
     try{r=await cuApi('POST','/api/chat',body);}
@@ -23311,7 +23345,9 @@ async function chatSend(){
       if(!await siteConfirm(e.message+' Ask anyway?',{title:'Possible patient information',ok:'Ask anyway',danger:true}))throw new Error('Not sent. Ask again without patient details.');
       body.phi_confirmed=true;r=await cuApi('POST','/api/chat',body);
     }
+    if(chatLog.indexOf(bot)<0){if(r.chat.id)cuApi('POST','/api/chat?action=cancel&id='+r.chat.id,{}).catch(function(){});return;} // the chat was cleared meanwhile
     bot.id=r.chat.id;bot.sources=r.chat.sources;
+    if(r.chat.status==='answered'){bot.status='answered';bot.text=r.chat.answer;chatSave();chatType(bot);return;} // own quiz results: no AI needed
     bot.wait=r.chat.sources.length?'Found '+r.chat.sources.length+' matching part'+(r.chat.sources.length>1?'s':'')+' of the manual. The AI is writing the answer…':'Nothing matched in the manual. Asking the AI anyway…';
     chatRender();chatPoll(bot);
   }catch(e){bot.status='error';bot.text=e.message;bot.retry=q;chatSave();chatRender();}
@@ -23322,7 +23358,7 @@ function chatPoll(bot){
     if(chatLog.indexOf(bot)<0)return; // the chat was cleared
     cuApi('GET','/api/chat?id='+bot.id).then(function(r){
       const c=r.chat,waited=Date.now()-bot.started;
-      if(c.status==='answered'){bot.status='answered';bot.text=c.answer;bot.sources=c.sources;chatSave();chatRender();return;}
+      if(c.status==='answered'){bot.status='answered';bot.text=c.answer;bot.sources=c.sources;chatSave();chatType(bot);return;}
       if(c.status!=='pending'){bot.status='error';bot.text=c.status==='failed'?'Sorry, the AI could not answer this ('+(c.error||'error')+'). Please try again.':'This question was stopped.';bot.retry=chatLog[chatLog.indexOf(bot)-1].text;chatSave();chatRender();return;}
       if(waited>CHAT_WAIT_MS){
         cuApi('POST','/api/chat?action=cancel&id='+bot.id,{}).catch(function(){});

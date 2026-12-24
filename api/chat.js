@@ -3,13 +3,16 @@
 // Mac mini (job kind 'chat' in api/ai-quiz.js, answered before any other job). The page asks for the answer
 // every few seconds. Questions and answers are kept 30 days.
 //
-//   POST /api/chat  { question, history?: [{ q, a }], phi_confirmed? }  → 201 { chat: { id, status, sources } }
+//   POST /api/chat  { question, history?: [{ q, a }], phi_confirmed?, tz? }  → 201 { chat: { id, status, sources } }
+//        a question about the person's own quiz results is answered at once from the database, without the AI and
+//        without saving it (api/_my-results.js)  → 200 { chat: { id: null, status: 'answered', answer, sources } }
 //   GET  /api/chat?id=5                         { chat: { id, status, answer, sources, error, job } }  (own questions)
 //   POST /api/chat?action=cancel&id=5           stop waiting for an answer
 
 import { pool, getAuth, audit, findPhi, parseBody, parseId, cleanText, withErrors } from './_lib.js';
 import { clearIdle } from './_queue.js';
 import { searchManual } from './_manual-search.js';
+import { answerResults } from './_my-results.js';
 
 const MAX_QUESTION = 1000;
 const PER_HOUR = 40; // questions per person per hour
@@ -17,7 +20,7 @@ const PER_HOUR = 40; // questions per person per hour
 /** The sources as the page needs them (no text). */
 const publicSources = (sources) => sources.map(({ n, panel, dept, card, title }) => ({ n, panel, dept, card, title }));
 
-async function ask(req, res, user) {
+async function ask(req, res, user, admin) {
   const body = parseBody(req);
   if (!body) return res.status(400).json({ error: 'Invalid JSON body.' });
   const question = cleanText(body.question, MAX_QUESTION + 1).replace(/\s+/g, ' ');
@@ -27,6 +30,10 @@ async function ask(req, res, user) {
   if (phi.length && body.phi_confirmed !== true) {
     return res.status(422).json({ error: `This question may contain patient information (${phi.join(', ')}). Please ask without patient details.`, phi });
   }
+
+  const lastQ = Array.isArray(body.history) && body.history.length ? cleanText(body.history[body.history.length - 1]?.q, 500) : '';
+  const results = await answerResults({ question, lastQ, user, admin, tz: cleanText(body.tz, 60) });
+  if (results) return res.status(200).json({ chat: { id: null, status: 'answered', ...results } });
 
   const busy = await pool.query(
     `SELECT count(*) FILTER (WHERE status = 'pending')::int AS waiting, count(*)::int AS lately
@@ -38,7 +45,6 @@ async function ask(req, res, user) {
   // the last two questions and answers, so a follow-up ("and their fax?") makes sense
   const history = (Array.isArray(body.history) ? body.history : []).slice(-2)
     .map((h) => `Q: ${cleanText(h?.q, 500).replace(/\s+/g, ' ')}\nA: ${cleanText(h?.a, 1200)}`).join('\n\n');
-  const lastQ = Array.isArray(body.history) && body.history.length ? cleanText(body.history[body.history.length - 1]?.q, 500) : '';
   const sources = await searchManual(question, lastQ);
 
   const client = await pool.connect();
@@ -117,7 +123,7 @@ export default function handler(req, res) {
         if (!id) return res.status(400).json({ error: 'id is required.' });
         return cancel(res, id, user, admin);
       }
-      return ask(req, res, user);
+      return ask(req, res, user, admin);
     }
     res.setHeader('Allow', 'GET, POST');
     return res.status(405).json({ error: 'Method not allowed.' });
