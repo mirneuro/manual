@@ -16,7 +16,7 @@ const MAX_PIECES = 8;
 // exactly what is published. If it is not there, the GitHub copy.
 let cache = null; // { key, pieces, df, avgLen }
 
-async function manualHtml() {
+export async function manualHtml() {
   const file = path.join(process.cwd(), 'index.html');
   try {
     const st = fs.statSync(file);
@@ -77,9 +77,13 @@ export function words(text) {
     .filter((w) => w.length > 1 && !STOP.has(w)).map(stem);
 }
 
-function build(html) {
+/**
+ * The manual as text: [{ panel, dept, text, cards: [{ index, title, text }] }], in page order.
+ * text = the page's own text outside its cards (header, banners).
+ */
+export function readPages(html) {
   const all = divs(html);
-  const pieces = [];
+  const pages = [];
   for (const p of all) {
     const id = attr(p.open, 'id');
     if (!id.startsWith('panel-') || !hasClass(p.open, 'tab-panel') || p.end < 0) continue;
@@ -92,20 +96,36 @@ function build(html) {
     // the page's own text (header, banners, anything outside the cards)
     let rest = body;
     for (const c of [...cards].reverse()) rest = rest.slice(0, c.start - p.start) + '\n' + rest.slice(c.end - p.start);
-    const restText = toText(rest);
-    cut(restText, PIECE_CHARS).forEach((t) => {
-      if (t.length > 40) pieces.push({ panel, dept, card: null, title: dept, text: t });
-    });
-    cards.forEach((c, index) => {
-      const cardHtml = html.slice(c.start, c.end);
-      const title = cardTitle(cardHtml);
-      const parts = cut(toText(cardHtml), PIECE_CHARS);
-      parts.forEach((t, i) => pieces.push({ panel, dept, card: index, title: parts.length > 1 ? `${title} (part ${i + 1})` : title, text: t }));
+    pages.push({
+      panel, dept, text: toText(rest),
+      cards: cards.map((c, index) => {
+        const cardHtml = html.slice(c.start, c.end);
+        return { index, title: cardTitle(cardHtml), text: toText(cardHtml) };
+      }),
     });
   }
-  // the Emergency Protocol box that the page's script shows on every department page
+  return pages;
+}
+
+/** The Emergency Protocol box that the page's script shows on every department page. */
+export function emergencyText(html) {
   const em = /DISCLAIMER\s*=\s*`([\s\S]*?)`/.exec(html);
-  if (em) pieces.push({ panel: 'ov', dept: 'All Staff', card: null, title: 'Emergency Protocol: All Staff', text: toText(em[1]) });
+  return em ? toText(em[1]) : '';
+}
+
+function build(html) {
+  const pieces = [];
+  for (const { panel, dept, text, cards } of readPages(html)) {
+    cut(text, PIECE_CHARS).forEach((t) => {
+      if (t.length > 40) pieces.push({ panel, dept, card: null, title: dept, text: t });
+    });
+    for (const c of cards) {
+      const parts = cut(c.text, PIECE_CHARS);
+      parts.forEach((t, i) => pieces.push({ panel, dept, card: c.index, title: parts.length > 1 ? `${c.title} (part ${i + 1})` : c.title, text: t }));
+    }
+  }
+  const em = emergencyText(html);
+  if (em) pieces.push({ panel: 'ov', dept: 'All Staff', card: null, title: 'Emergency Protocol: All Staff', text: em });
   // BM25 statistics; the department and card titles count three times
   const df = new Map();
   let total = 0;
@@ -131,8 +151,9 @@ async function index() {
 /**
  * The pieces of the manual that best match the question: [{ n, panel, dept, card, title, text }], best first,
  * together at most CONTEXT_CHARS characters. `extra` (an earlier question) counts half.
+ * `only` = a Set of page keys to search in (default: every page).
  */
-export async function searchManual(question, extra = '') {
+export async function searchManual(question, extra = '', only = null) {
   const { pieces, df, avgLen } = await index();
   const q = new Map();
   words(question).forEach((w) => q.set(w, (q.get(w) || 0) + 1));
@@ -141,6 +162,7 @@ export async function searchManual(question, extra = '') {
   const N = pieces.length;
   const scored = [];
   for (const pc of pieces) {
+    if (only && !only.has(pc.panel)) continue;
     let score = 0;
     for (const [w, qw] of q) {
       const f = pc.tf.get(w);

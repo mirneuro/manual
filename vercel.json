@@ -1,6 +1,7 @@
 {
   "functions": {
-    "api/chat.js": { "includeFiles": "index.html" }
+    "api/chat.js": { "includeFiles": "index.html" },
+    "api/manual.js": { "includeFiles": "index.html" }
   },
   "headers": [
     {

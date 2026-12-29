@@ -6,6 +6,7 @@
 //                   it only works when ALLOW_ADMIN_PASSWORD_HEADER=true (off by default)
 //   QUIZ_API_KEY    optional key for the external AI system (sent as the x-api-key header);
 //                   it can read materials and submit quizzes as drafts, but never publish or delete
+//   MANUAL_API_KEY  optional key for other programs that read the manual's text (api/manual.js, read only)
 //   SESSION_SECRET  optional key for signing login sessions (falls back to a key derived from DATABASE_URL)
 
 import pg from 'pg';
